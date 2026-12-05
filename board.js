@@ -410,7 +410,12 @@ B.clearCells = async (clear, cascade = 1, spawns = []) => {
     const cell = G[o.at.r][o.at.c]; if (!cell) continue;
     cell.sp = o.sp; cell.t = o.t; cell.fresh = true;
     const nd = B.reskin(cell); const base = nd.userData.base; nd.scale.setScalar(0.001);
-    S.ring(nd.position.x, nd.position.y, 100, B.cs * 1.8, 0xfff1b8, 380); S.glow(nd.position.x, nd.position.y, 80, B.cs * 2.4, 0xfff1b8, 420);
+    // Each weapon gets its own readable ocean-color signature at creation.
+    const weaponColor = { h: 0x45cfff, v: 0x45cfff, w: 0xffa45e, q: 0x75f7c7, b: 0xffd56b }[o.sp] || 0xfff1b8;
+    S.ring(nd.position.x, nd.position.y, 100, B.cs * 1.8, weaponColor, 380);
+    S.ring(nd.position.x, nd.position.y, 85, B.cs * 2.7, weaponColor, 520);
+    S.glow(nd.position.x, nd.position.y, 80, B.cs * 2.4, weaponColor, 420);
+    S.bubbleBurst(nd.position.x, nd.position.y, 90, B.cs * 1.5, 4);
     const name = {w: 'Depth Bomb', q: 'Turtle Torpedo', b: 'Queen’s Amulet', h: 'Tidal Rocket', v: 'Tidal Rocket'}[o.sp];
     S.floatText(nd.position.x, nd.position.y + B.cs * 0.6, name + '!', Math.round(B.cs * 0.42), '#fff0ad');
     Q.U.say(name + ' ready! Tap to fire, or swap with another weapon for a combo.', 2800, 'cheer');
