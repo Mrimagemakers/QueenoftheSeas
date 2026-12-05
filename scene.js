@@ -20,8 +20,8 @@ S.init = (canvas) => {
   S.scene.environment = pm.fromScene(new TH.RoomEnvironment(), 0.03).texture;
   S.scene.environmentIntensity = 0.8;
   const hemi = new TH.HemisphereLight(0xcff6ff, 0x123a52, 1.1); S.scene.add(hemi);
-  const key = new TH.DirectionalLight(0xfff0d0, 2.2); key.position.set(-0.6, 1, 1.4); S.scene.add(key);
-  const rim = new TH.DirectionalLight(0x6fe8ff, 1.2); rim.position.set(0.8, -0.4, 0.8); S.scene.add(rim);
+  const key = new TH.DirectionalLight(0xffe7cf, 1.65); key.position.set(-0.6, 1, 1.4); S.scene.add(key);
+  const rim = new TH.DirectionalLight(0x7bdedd, 0.85); rim.position.set(0.8, -0.4, 0.8); S.scene.add(rim);
   S.clipPlane = new TH.Plane(new TH.Vector3(0, -1, 0), 0);
   S.loader = new TH.TextureLoader();
   buildBackdrop(); buildBubbles();
@@ -175,12 +175,12 @@ function lathe(profile, seg, phi = 0) { const g = new TH.LatheGeometry(profile.m
 const G = S.G = {};
 function buildGeometry() {
   // amethyst: a round brilliant, table to the viewer
-  G.amethyst = flat(fitUnit(lathe([[0, -0.95], [1.0, -0.05], [1.0, 0.05], [0.78, 0.32], [0.5, 0.42], [0, 0.42]], 10, Math.PI / 10), 1.0));
+  G.amethyst = flat(fitUnit(lathe([[0, -0.95], [1.0, -0.05], [1.0, 0.05], [0.74, 0.29], [0.48, 0.46], [0, 0.42]], 10, Math.PI / 10), 1.0));
   G.amethyst.scale(1, 1, 0.75);
   // emerald: an octagonal step cut
   const e = new TH.Shape(), hw = 0.6, hh = 0.8, cut = 0.24;
   e.moveTo(-hw + cut, -hh); e.lineTo(hw - cut, -hh); e.lineTo(hw, -hh + cut); e.lineTo(hw, hh - cut); e.lineTo(hw - cut, hh); e.lineTo(-hw + cut, hh); e.lineTo(-hw, hh - cut); e.lineTo(-hw, -hh + cut); e.closePath();
-  G.emerald = flat(fitUnit(new TH.ExtrudeGeometry(e, { depth: 0.18, bevelEnabled: true, bevelThickness: 0.26, bevelSize: 0.24, bevelSegments: 2 }), 1.02));
+  G.emerald = flat(fitUnit(new TH.ExtrudeGeometry(e, { depth: 0.18, bevelEnabled: true, bevelThickness: 0.24, bevelSize: 0.20, bevelSegments: 1 }), 1.02));
   // sapphire: a trillion cut
   const s = new TH.Shape(); const R = 0.95;
   for (let i = 0; i < 3; i++) {
@@ -235,19 +235,19 @@ function buildGeometry() {
 function makeSet(clip) {
   const planes = clip ? [S.clipPlane] : null;
   const M = (o, phys = true) => { const m = phys ? new TH.MeshPhysicalMaterial(o) : new TH.MeshStandardMaterial(o); if (planes) m.clippingPlanes = planes; return m; };
-  const gem = (hex, extra = {}) => M({ color: hex, metalness: 0.23, roughness: 0.31, clearcoat: 0.24, clearcoatRoughness: 0.28, flatShading: true,
+  const gem = (hex, extra = {}) => M({ color: hex, metalness: 0.12, roughness: 0.27, clearcoat: 0.32, clearcoatRoughness: 0.31, flatShading: true,
     emissive: hex, emissiveIntensity: 0.035, envMapIntensity: 0.7, specularIntensity: 0.32, ior: 1.6, ...extra });
   const set = {
     creatures: Q.HEX.map(h => gem(h, {roughness:0.27,clearcoat:0.65})),
     eye: M({color:0x052538,roughness:0.2},false),
-    gem: [gem(0x7926ba, { iridescence: 0.15, iridescenceIOR: 1.5 }), gem(0x007c4e), gem(0x0755bf)],
-    pearl: M({ color: 0xb8ada3, roughness: 0.3, metalness: 0, iridescence: 1, iridescenceIOR: 1.65, iridescenceThicknessRange: [180, 620],
-      sheen: 0.6, sheenColor: new TH.Color(0xffd2ec), sheenRoughness: 0.4, clearcoat: 0.6, clearcoatRoughness: 0.12, envMapIntensity: 0.9 }),
-    gold: M({ color: 0xe0a83c, metalness: 1, roughness: 0.3, envMapIntensity: 1.1 }, false),
-    goldDark: M({ color: 0x9c6a22, metalness: 1, roughness: 0.45 }, false),
+    gem: [gem(0x9441c7, { iridescence: 0.15, iridescenceIOR: 1.5 }), gem(0x068052, { roughness: 0.31 }), gem(0x1946bb, { clearcoat: 0.42 })],
+    pearl: M({ color: 0xd9c4ac, roughness: 0.37, metalness: 0, iridescence: 0.42, iridescenceIOR: 1.65, iridescenceThicknessRange: [180, 620],
+      sheen: 0.6, sheenColor: new TH.Color(0xffd2ec), sheenRoughness: 0.4, clearcoat: 0.27, clearcoatRoughness: 0.28, envMapIntensity: 0.68 }),
+    gold: M({ color: 0xc7954b, metalness: 0.8, roughness: 0.38, envMapIntensity: 0.85 }, false),
+    goldDark: M({ color: 0x765937, metalness: 0.8, roughness: 0.52 }, false),
     face: M({ color: 0xffffff, metalness: 0.55, roughness: 0.42, map: null }, false),
     needle: M({ color: 0xd8452f, metalness: 0.6, roughness: 0.3, emissive: 0x501008, emissiveIntensity: 0.4 }, false),
-    aqua: gem(0x0fb8d0, { emissiveIntensity: 0.45, iridescence: 0.4 }),
+    aqua: gem(0x147f92, { emissiveIntensity: 0.14, iridescence: 0.28 }),
     tide: new TH.MeshBasicMaterial({ color: 0x9ff6ff, transparent: true, opacity: 0.95, blending: TH.AdditiveBlending, depthWrite: false, side: TH.DoubleSide, clippingPlanes: planes }),
     stripe: new TH.MeshBasicMaterial({ map: S.jetTex, color: 0xffffff, transparent: true, opacity: 0.9, blending: TH.AdditiveBlending, depthWrite: false, clippingPlanes: planes }),
     shell: new TH.MeshPhysicalMaterial({ color: 0x8ff3ff, transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0, clearcoat: 1, depthWrite: false, envMapIntensity: 2, clippingPlanes: planes }),
