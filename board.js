@@ -468,9 +468,15 @@ B.turtleSwim = (from, targets) => {
 };
 
 B.announceCombo = (name, at) => {
+  // Layered, Quest-friendly combo celebration; uses existing pooled scene FX.
+  const x = B.X(at.c), y = B.Y(at.r, at.c), cs = B.cs;
   Q.U.say(name + '!', 2600, 'cheer');
-  S.floatText(B.X(at.c), B.Y(at.r, at.c) + B.cs, name, Math.round(B.cs * 0.48), '#fff0ad');
-  S.ring(B.X(at.c), B.Y(at.r, at.c), 120, B.cs * 3, 0xffd67a, 650);
+  S.floatText(x, y + cs, name, Math.round(cs * 0.48), '#fff0ad');
+  S.ring(x, y, 120, cs * 3, 0xffd67a, 650);
+  S.ring(x, y, 95, cs * 4.4, 0x5ff0ff, 520);
+  S.glow(x, y, 90, cs * 3.5, 0x8defff, 460);
+  S.bubbleBurst(x, y, 125, cs * 1.7, 5);
+  Snd.play('chime', { rate: 1.35, vol: 0.72 });
 };
 B.bombCombo = async (bombAt, otherAt) => {
   const G = B.grid, bomb = G[bombAt.r][bombAt.c], other = G[otherAt.r][otherAt.c];
