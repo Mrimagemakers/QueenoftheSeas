@@ -58,3 +58,35 @@ test('starting booster consumes one item and creates a special on an active tile
   Q.preBoost='amulet';const before=Q.P.boost.amulet;B.begin(Q.levelInfo(5));
   assert.equal(Q.P.boost.amulet,before-1);assert.equal(B.grid.flat().find(Boolean).sp,'b');assert.equal(Q.preBoost,null);
 });
+
+test('first-clear treasure pays the highest applicable tier and survives reload without paying on replay', async () => {
+  const { Q, store } = setup();
+  store.set('qos_progress', JSON.stringify({ unlocked: 51, pearls: 80, stars: { 3: 1 } }));
+  await Q.loadProgress();
+  assert.equal(Q.milestoneTreasure(3).pearls, 25);
+  assert.equal(Q.milestoneTreasure(30).pearls, 60);
+  assert.equal(Q.milestoneTreasure(150).pearls, 120);
+  assert.equal(Q.milestoneTreasure(4), undefined);
+  Q.game.wait = async () => {};
+  Q.U.janice = Q.U.say = () => {};
+  let shown;
+  Q.U.showWin = result => { shown = result; };
+  Q.B.moves = 0;
+  Q.B.score = 100;
+  Q.B.level = { n: 3, kind: 'score', star2: 200, star3: 300 };
+  await Q.B.win();
+  assert.equal(shown.prizes.some(p => p.k === 'treasure'), false);
+  Q.B.level.n = 50;
+  const before = Q.P.pearls;
+  await Q.B.win();
+  assert.equal(Q.P.pearls - before, 150);
+  assert.equal(shown.prizes.filter(p => p.k === 'treasure').length, 1);
+  assert.equal(shown.prizes.find(p => p.k === 'treasure').treasure.name, 'Royal Treasure');
+  await new Promise(resolve => setTimeout(resolve, 220));
+  await Q.loadProgress();
+  assert.equal(Q.P.pearls, before + 150);
+  assert.equal(Q.P.stars[50], 1);
+  await Q.B.win();
+  assert.equal(Q.P.pearls, before + 155);
+  assert.equal(shown.prizes.some(p => p.k === 'treasure'), false);
+});

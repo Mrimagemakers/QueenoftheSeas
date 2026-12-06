@@ -175,12 +175,12 @@ function lathe(profile, seg, phi = 0) { const g = new TH.LatheGeometry(profile.m
 const G = S.G = {};
 function buildGeometry() {
   // amethyst: a round brilliant, table to the viewer
-  G.amethyst = flat(fitUnit(lathe([[0, -0.95], [1.0, -0.05], [1.0, 0.05], [0.74, 0.29], [0.48, 0.46], [0, 0.42]], 10, Math.PI / 10), 1.0));
+  G.amethyst = flat(fitUnit(lathe([[0, -0.82], [1.0, -0.05], [1.0, 0.03], [0.79, 0.24], [0.59, 0.38], [0, 0.38]], 12, Math.PI / 12), 1.0));
   G.amethyst.scale(1, 1, 0.75);
   // emerald: an octagonal step cut
   const e = new TH.Shape(), hw = 0.6, hh = 0.8, cut = 0.24;
   e.moveTo(-hw + cut, -hh); e.lineTo(hw - cut, -hh); e.lineTo(hw, -hh + cut); e.lineTo(hw, hh - cut); e.lineTo(hw - cut, hh); e.lineTo(-hw + cut, hh); e.lineTo(-hw, hh - cut); e.lineTo(-hw, -hh + cut); e.closePath();
-  G.emerald = flat(fitUnit(new TH.ExtrudeGeometry(e, { depth: 0.18, bevelEnabled: true, bevelThickness: 0.24, bevelSize: 0.20, bevelSegments: 1 }), 1.02));
+  G.emerald = flat(fitUnit(new TH.ExtrudeGeometry(e, { depth: 0.18, bevelEnabled: true, bevelThickness: 0.24, bevelSize: 0.20, bevelSegments: 2 }), 1.02));
   // sapphire: a trillion cut
   const s = new TH.Shape(); const R = 0.95;
   for (let i = 0; i < 3; i++) {
@@ -240,8 +240,10 @@ function makeSet(clip) {
   const set = {
     creatures: Q.HEX.map(h => gem(h, {roughness:0.27,clearcoat:0.65})),
     eye: M({color:0x052538,roughness:0.2},false),
-    gem: [gem(0x9441c7, { iridescence: 0.15, iridescenceIOR: 1.5 }), gem(0x068052, { roughness: 0.31 }), gem(0x1946bb, { clearcoat: 0.42 })],
-    pearl: M({ color: 0xd9c4ac, roughness: 0.37, metalness: 0, iridescence: 0.42, iridescenceIOR: 1.65, iridescenceThicknessRange: [180, 620],
+    gem: [gem(0xa34bd4, { iridescence: 0.22, iridescenceIOR: 1.5 }),
+      gem(0x108d5e, { roughness: 0.25, clearcoat: 0.48 }),
+      gem(0x2454ce, { roughness: 0.23, clearcoat: 0.50 })],
+    pearl: M({ color: 0xe9d9c9, roughness: 0.31, metalness: 0, iridescence: 0.42, iridescenceIOR: 1.65, iridescenceThicknessRange: [180, 620],
       sheen: 0.6, sheenColor: new TH.Color(0xffd2ec), sheenRoughness: 0.4, clearcoat: 0.27, clearcoatRoughness: 0.28, envMapIntensity: 0.68 }),
     gold: M({ color: 0xc7954b, metalness: 0.8, roughness: 0.38, envMapIntensity: 0.85 }, false),
     goldDark: M({ color: 0x765937, metalness: 0.8, roughness: 0.52 }, false),

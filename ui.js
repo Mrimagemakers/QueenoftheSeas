@@ -313,7 +313,7 @@ U.showHowto = () => Pop.show(() => ({ width: 470, outside: true, items: [
   Q.props.pieces([[2, 'h'], [1, 'w'], [3, 'q'], [0, 'b']], { h: 66, size: 25, captions: ['Tidal Rocket|4 in a row', 'Depth Bomb|L or T', 'Turtle Torpedo|2x2 square', 'Amulet|5 in a row'] }),
   T('Tap a weapon to fire it for one move. Swipe one weapon onto an adjacent weapon to combine them. Swap the Queen’s Amulet with an ordinary gem to clear its type.', { size: 13, color: '#5a4020' }),
   sp(4),
-  T('Tap the Trident or the Amulet on the shelf to use a booster. Win expeditions for stars and pearls; every 10 stars opens a treasure chest.', { size: 13, color: '#5a4020' }),
+  T('Tap the Trident or the Amulet on the shelf to use a booster. Win expeditions for stars and pearls; every 10 stars opens a treasure chest. First clears at expedition milestones also earn bonus pearls.', { size: 13, color: '#5a4020' }),
   sp(12),
   btns([{ label: 'Weapon combos', fn: () => U.showWeaponCombos(0) }, { label: 'Got it', fn: () => Pop.close() }], true)
 ] }));
@@ -372,6 +372,15 @@ U.runPrizes = (list, then) => {
       T(`+${1 + (extra ? 1 : 0)} Trident   +1 Amulet   +100 pearls`, { size: 16, weight: 900, color: '#0a6d86' }),
       T('Dr. Miller found it wedged between two coral heads.', { size: 13, color: '#5a4020' }),
       sp(14), btns([{ label: 'Collect', fn: next }])
+    ] }));
+  } else if (p.k === 'treasure') {
+    const { name, pearls, pieces } = p.treasure;
+    Pop.show(() => ({ items: [
+      { k: 'eyebrow', text: 'First-clear milestone' },
+      { k: 'title', text: name },
+      Q.props.pieces(pieces, { h: 110, size: 43, gap: 96 }),
+      T('+' + pearls + ' pearls', { size: 19, weight: 900, color: '#0a6d86' }),
+      sp(12), btns([{ label: 'Continue', fn: next }])
     ] }));
   } else if (p.k === 'relic') {
     const relic = p.relic;

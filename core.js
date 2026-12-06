@@ -50,6 +50,12 @@ Q.toolUnlocked = key => Q.P.unlocked >= Q.TOOL_UNLOCKS[key];
 Q.RANKS = [[0, 'Reef Explorer'], [12, 'Coral Keeper'], [35, 'Tide Warden'], [70, 'Deep Sea Ranger'], [120, 'Ocean Sage'], [190, 'Abyssal Guardian'], [270, "Queen's Champion"]];
 Q.rankIndex = (stars) => { let i = 0; Q.RANKS.forEach((r, k) => { if (stars >= r[0]) i = k; }); return i; };
 Q.CHEST_EVERY = 10;
+const MILESTONE_TREASURES = [
+  { every: 25, name: 'Royal Treasure', pearls: 120, pieces: [[2, null], [0, 'b'], [3, null]] },
+  { every: 10, name: 'Pearl Treasure', pearls: 60, pieces: [[3, null]] },
+  { every: 3, name: 'Coral Treasure', pearls: 25, pieces: [[0, null], [1, null], [2, null]] }
+];
+Q.milestoneTreasure = (level) => MILESTONE_TREASURES.find(tier => level % tier.every === 0);
 Q.RELICS = {
   110: { name: 'Captain’s Compass', pearls: 150, trident: 1, amulet: 1 },
   115: { name: 'Wreckkeeper’s Key', pearls: 200, trident: 2, amulet: 1 },

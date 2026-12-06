@@ -708,6 +708,11 @@ B.win = async () => {
   const pearls = (firstClear ? 20 : 5) + gainedStars * 10;
   P.pearls += pearls;
   const prizes = [];
+  const treasure = firstClear && Q.milestoneTreasure(L.n);
+  if (treasure) {
+    P.pearls += treasure.pearls;
+    prizes.push({ k: 'treasure', treasure });
+  }
   if (firstClear) for (const [key, level] of Object.entries(Q.TOOL_UNLOCKS)) if (L.n === level - 1) {
     P.boost[key] = Math.min(99, (P.boost[key] || 0) + 3);
     prizes.push({k:'tool',key});
