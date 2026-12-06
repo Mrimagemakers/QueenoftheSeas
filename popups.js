@@ -25,9 +25,9 @@ function goldGrad(g, y0, y1) {
 }
 // Sculpted enamel controls: metal casing, recessed face and a restrained light sweep.
 const BTN = {
-  gold: { a: '#299e85', b: '#096458', c: '#033e40', ink: '#fff4d5', rim: true },
-  aqua: { a: '#29758e', b: '#12495f', c: '#092c43', ink: '#edfaff', rim: true },
-  coral: { a: '#bd6c65', b: '#873f4a', c: '#512839', ink: '#fff2de', rim: true },
+  gold: { a: '#6cdd59', b: '#26943f', c: '#145831', ink: '#fff4d5', rim: true },
+  aqua: { a: '#36b9e0', b: '#1678af', c: '#194878', ink: '#edfaff', rim: true },
+  coral: { a: '#ff8977', b: '#cb4f64', c: '#852f57', ink: '#fff2de', rim: true },
   dim: { a: '#697b81', b: '#46575e', c: '#303e47', ink: '#d0dade', rim: false }
 };
 function buttonMesh(label, w, h, style = 'gold', sub) {
@@ -43,7 +43,7 @@ function buttonMesh(label, w, h, style = 'gold', sub) {
     box(5,4,w-10,h-13,r-3);g.fillStyle=grad([[0,st.a],[.48,st.b],[1,st.c]]);g.fill();
     g.save();g.clip();
     const light=g.createRadialGradient(W*.3,0,0,W*.3,0,W*.65);
-    light.addColorStop(0,'rgba(210,255,242,.19)');light.addColorStop(1,'rgba(210,255,242,0)');
+    light.addColorStop(0,'rgba(230,255,243,.35)');light.addColorStop(1,'rgba(210,255,242,0)');
     g.fillStyle=light;g.fillRect(0,0,W,H);
     g.strokeStyle='rgba(198,242,231,.15)';g.lineWidth=.6*u;
     // Fine engraved wave lines on the enamel.
@@ -76,13 +76,13 @@ async function build(spec) {
   // resolve any images first
   for (const it of spec.items) if (it.src) it.img = await Q.img(it.src);
   const frame = await Q.img('assets/board_frame.webp');
-  const parch = await Q.img('assets/parchment.webp');
+  
   const lay = [];
   let y = pad + 40 * s;
   for (const it of spec.items) {
     let h = 0;
     if (it.k === 'eyebrow') { it.px = 12 * s; meas.font = font(800, it.px, 'Cinzel, serif'); it.lines = wrap(meas, it.text.toUpperCase(), inner); h = it.lines.length * it.px * 1.35; }
-    else if (it.k === 'title') { it.px = (it.size || 30) * s; meas.font = font(900, it.px, 'Cinzel, serif'); it.lines = wrap(meas, it.text, inner); h = it.lines.length * it.px * 1.12 + 4 * s; }
+    else if (it.k === 'title') { it.px = (it.size || 30) * s; meas.font = font(900, it.px); it.lines = wrap(meas, it.text, inner); h = it.lines.length * it.px * 1.12 + 4 * s; }
     else if (it.k === 'text') { it.px = (it.size || 16) * s; meas.font = font(it.weight || 700, it.px); it.lines = wrap(meas, it.text, inner); h = it.lines.length * it.px * 1.3; }
     else if (it.k === 'space') h = (it.h || 10) * s;
     else if (it.k === 'image') { it.w = Math.min(inner, (it.w || 300) * s); it.ih = it.img ? it.w * (it.ratio || it.img.height / it.img.width) : it.w * 0.6; h = it.ih; }
@@ -98,8 +98,11 @@ async function build(spec) {
   // parchment and gold
   const R = 22 * s;
   g.save(); g.beginPath(); g.roundRect(4, 4, cw - 8, ph - 8, R); g.clip();
-  if (parch) { const k = Math.max(cw / parch.width, ph / parch.height); g.drawImage(parch, (cw - parch.width * k) / 2, (ph - parch.height * k) / 2, parch.width * k, parch.height * k); }
-  else { g.fillStyle = '#efe0bd'; g.fillRect(0, 0, cw, ph); }
+  const enamel = g.createLinearGradient(0, 0, 0, ph);
+  enamel.addColorStop(0, '#fff8e4');
+  enamel.addColorStop(1, '#e9f6fa');
+  g.fillStyle = enamel;
+  g.fillRect(0, 0, cw, ph);
   const vg = g.createRadialGradient(cw / 2, ph / 2, Math.min(cw, ph) * 0.3, cw / 2, ph / 2, Math.max(cw, ph) * 0.75);
   vg.addColorStop(0, 'rgba(255,252,240,.65)'); vg.addColorStop(1, 'rgba(130,155,150,.12)'); g.fillStyle = vg; g.fillRect(0, 0, cw, ph);
   g.restore();
@@ -116,7 +119,7 @@ async function build(spec) {
   for (const { it, y: iy, h } of lay) {
     if (it.k === 'eyebrow') { g.font = font(800, it.px, 'Cinzel, serif'); g.fillStyle = it.color || '#7a4c12'; g.textAlign = 'center'; g.textBaseline = 'top'; it.lines.forEach((l, i) => g.fillText(l.split('').join(String.fromCharCode(8202)), cw / 2, iy + i * it.px * 1.35)); }
     else if (it.k === 'title') {
-      g.font = font(900, it.px, 'Cinzel, serif'); g.textAlign = 'center'; g.textBaseline = 'top'; g.lineJoin = 'round';
+      g.font = font(900, it.px); g.textAlign = 'center'; g.textBaseline = 'top'; g.lineJoin = 'round';
       it.lines.forEach((l, i) => { const ly = iy + i * it.px * 1.12; g.lineWidth = it.px * 0.14; g.strokeStyle = '#3b2306'; g.strokeText(l, cw / 2, ly); g.fillStyle = it.color || goldGrad(g, ly, ly + it.px); g.fillText(l, cw / 2, ly); });
     }
     else if (it.k === 'text') { g.font = font(it.weight || 700, it.px); g.fillStyle = it.color || '#3b2a14'; g.textAlign = it.align || 'center'; g.textBaseline = 'top'; it.lines.forEach((l, i) => g.fillText(l, it.align === 'left' ? pad : cw / 2, iy + i * it.px * 1.3)); }
