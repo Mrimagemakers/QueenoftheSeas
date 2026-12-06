@@ -70,27 +70,48 @@ Q.initCampaignVR = async () => {
     catch { returning = false; draw(home, '‹ Back to Home'); }
   };
 
+  const targets = [home.mesh, board];
+  const intersections = [];
+  const controllers = [];
+  function aim(controller) {
+    controller.getWorldPosition(origin);
+    controller.getWorldQuaternion(rotation);
+    ray.set(origin, forward.set(0, 0, -1).applyQuaternion(rotation));
+    intersections.length = 0;
+    ray.intersectObjects(targets, false, intersections);
+    return intersections[0];
+  }
+  const boardPoint = hit => ({ x: hit.uv.x * S.W, y: (1 - hit.uv.y) * S.H });
+
+  const outlineShape = new T.BufferGeometry().setFromPoints([
+    new T.Vector3(-0.46, -0.46, 0), new T.Vector3(0.46, -0.46, 0),
+    new T.Vector3(0.46, 0.46, 0), new T.Vector3(-0.46, 0.46, 0)
+  ]);
   for (let i = 0; i < 2; i++) {
     const controller = renderer.xr.getController(i);
     const beam = new T.Line(new T.BufferGeometry().setFromPoints([
-      new T.Vector3(0, 0, -0.08), new T.Vector3(0, 0, -2.6)
+      new T.Vector3(), new T.Vector3(0, 0, -1)
     ]), new T.LineBasicMaterial({ color: 0x8ce7dd }));
     beam.visible = false;
     controller.add(beam);
     room.add(controller);
+    const outline = new T.LineLoop(outlineShape, new T.LineBasicMaterial({
+      color: 0xffefac, depthTest: false, toneMapped: false
+    }));
+    outline.visible = false;
+    outline.renderOrder = 5;
+    station.add(outline);
+    controllers.push({ controller, beam, outline });
     controller.addEventListener('connected', e => { beam.visible = e.data.targetRayMode === 'tracked-pointer'; });
-    controller.addEventListener('disconnected', () => { beam.visible = false; });
-    controller.addEventListener('select', () => {
-      if (!placed || returning) return;
-      controller.getWorldPosition(origin);
-      controller.getWorldQuaternion(rotation);
-      ray.set(origin, forward.set(0, 0, -1).applyQuaternion(rotation));
-      const hit = ray.intersectObjects([home.mesh, board], false)[0];
+    controller.addEventListener('disconnected', () => { beam.visible = false; outline.visible = false; });
+    controller.addEventListener('selectstart', () => {
+      if (!placed || returning || !session) return;
+      const hit = aim(controller);
       if (!hit) return;
       if (hit.object === home.mesh) { requestHome(); return; }
-      const x = hit.uv.x * S.W, y = (1 - hit.uv.y) * S.H;
+      const { x, y } = boardPoint(hit);
       if (Pop.open) Pop.pointerDown(x, y);
-      else { B.down(x, y); B.up(x, y); }
+      else if (B.canPlay() && B.cellAt(x, y)) { B.down(x, y); B.up(x, y); }
     });
   }
 
@@ -143,6 +164,22 @@ Q.initCampaignVR = async () => {
     } finally {
       renderer.setRenderTarget(xrTarget);
       renderer.xr.enabled = true;
+    }
+    for (const { controller, beam, outline } of controllers) {
+      outline.visible = false;
+      if (!beam.visible) continue;
+      const hit = aim(controller);
+      beam.scale.z = hit?.distance ?? 2.6;
+      if (hit?.object !== board || !B.canPlay()) continue;
+      const { x, y } = boardPoint(hit);
+      const cell = B.cellAt(x, y);
+      if (!cell) continue;
+      outline.position.set(
+        (B.cx(cell.c) / S.W - 0.5) * board.scale.x,
+        (0.5 - B.cy(cell.r, cell.c) / S.H) * board.scale.y, 0.025
+      );
+      outline.scale.set(B.cs / S.W * board.scale.x, B.cs / S.H * board.scale.y, 1);
+      outline.visible = true;
     }
     renderer.render(room, camera);
     return true;
