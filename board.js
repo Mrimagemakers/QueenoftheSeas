@@ -397,10 +397,13 @@ B.clearCells = async (clear, cascade = 1, spawns = []) => {
       Snd.play('whoosh', { vol: 0.9 }); B.tideFly(a.p, a.cell.sp);
     } else if (a.cell.sp === 'w') {
       Snd.play('thump', { rate: 1.25, vol: 0.9 }); Snd.duck(0.4);
-      S.ring(x, y, 100, cs * 3.4, 0x7ff6ff, 480); S.ring(x, y, 100, cs * 2.4, 0xffffff, 380); S.glow(x, y, 90, cs * 4, 0x5ff0ff, 500);
+      S.ring(x, y, 100, cs * 3.4, COLORS.w, 480);
+      S.ring(x, y, 100, cs * 2.4, 0xc66b55, 380);
+      S.bubbleBurst(x, y, 105, cs * 2.1, 5);
     } else if (a.cell.sp === 'b') {
       Snd.play('thump', { vol: 1 }); Snd.duck(0.7);
-      S.ring(x, y, 100, cs * 6, 0x9ff8ff, 600); S.glow(x, y, 90, cs * 6, 0x5ff0ff, 650);
+      S.ring(x, y, 100, cs * 5, COLORS.b, 600);
+      S.ring(x, y, 90, cs * 3.5, 0xb99159, 460);
       for (const q of a.area) S.jet(x, y, B.X(q.c), B.Y(q.r, q.c), cs * 0.25, 360);
     } else if (a.cell.sp === 'q') {
       Snd.play('whoosh', { vol: 0.7, rate: 0.8 }); B.turtleSwim(a.p, a.area.slice(1));
@@ -490,7 +493,7 @@ B.turtleSwim = (from, targets, onImpact) => {
     chain = chain.then(() => Q.game.add(i ? 190 : 160, (e) => {
       t.position.x = sx + (tx - sx) * e; t.position.y = sy + (ty - sy) * e + Math.sin(e * Math.PI) * cs * 0.6;
       t.rotation.z = Math.atan2(ty - sy, tx - sx) - Math.PI / 2;
-    }, { ease: E.inOutSine }).then(() => { S.bubbleBurst(tx, ty, 150, cs, 3); onImpact?.(q); }));
+    }, { ease: E.inOutSine }).then(() => { S.ring(tx, ty, 140, cs * 1.3, COLORS.q, 260); S.bubbleBurst(tx, ty, 150, cs, 3); onImpact?.(q); }));
     px = tx; py = ty;
   });
   chain.then(() => Q.game.add(260, (e) => { t.scale.setScalar(cs * 0.6 * (1 - e)); t.position.y += cs * 0.04; })).then(() => S.fxRoot.remove(t));
@@ -515,7 +518,8 @@ B.bombCombo = async (bombAt, otherAt) => {
   add(bombAt.r, bombAt.c);
   const bx = B.X(bombAt.c), by = B.Y(bombAt.r, bombAt.c);
   Snd.play('thump', { vol: 1 }); Snd.duck(0.8);
-  S.ring(bx, by, 100, B.cs * 7, 0x9ff8ff, 650); S.glow(bx, by, 90, B.cs * 7, 0x5ff0ff, 700);
+  S.ring(bx, by, 100, B.cs * 5, COLORS.b, 650);
+  S.ring(bx, by, 90, B.cs * 3.5, 0xb99159, 480);
   Q.U.janice('cheer');
   if (other.sp === 'b') {
     other.sp = null;

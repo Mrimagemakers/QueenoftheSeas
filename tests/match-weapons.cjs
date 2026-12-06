@@ -91,3 +91,33 @@ test('combo bonus counts occupied cells on shaped boards', async () => {
  await B.specialCombo({r:3,c:3}, {r:3,c:4});
  assert.equal(B.score, 180);
 });
+
+test('a player swap creates the square, L-shape and five-gem powers', async () => {
+  const patterns = [
+    { cells: [[1,1],[1,2],[2,1],[2,2]], from: [2,3], to: [2,2], power: 'q' },
+    { cells: [[1,1],[2,1],[3,1],[3,2],[3,3]], from: [3,0], to: [3,1], power: 'w' },
+    { cells: [[1,1],[1,2],[1,3],[1,4],[1,5]], from: [2,3], to: [1,3], power: 'b' }
+  ];
+  for (const { cells, from, to, power } of patterns) {
+    const Q = setup(), B = Q.B;
+    const put = ([r, c], t) => { B.grid[r][c] = {t, sp: null, node: {position: {z: 0}}}; };
+    cells.forEach(cell => put(cell, 1));
+    put(to, 2);
+    put(from, 1);
+    assert.equal(B.findGroups().length, 0);
+    B.moves = 8;
+    Q.game.to = async () => {};
+    Q.game.add = async () => {};
+    B.gravity = B.endTurn = async () => {};
+    let created;
+    B.clearCells = async (_clear, _cascade, spawns) => {
+      created = spawns[0];
+      B.grid.forEach(row => row.fill(null));
+    };
+    await B.trySwap({r: from[0], c: from[1]}, {r: to[0], c: to[1]});
+    assert.equal(B.moves, 7);
+    assert.equal(created?.sp, power);
+    assert.equal(created.at.r, to[0]);
+    assert.equal(created.at.c, to[1]);
+  }
+});
