@@ -243,24 +243,24 @@ body.land.onmap .voyage-nav{min-height:52px}body.land.onmap .challenge-nav{botto
 
 /* Reef arcade */
 :root {
-  --metal: linear-gradient(155deg,#ffedaa,#ffc55a 38%,#b46c25 75%,#f6bd59);
+  --metal: linear-gradient(155deg,#d8be8b,#a47a4a 38%,#6a482c 75%,#ba9054);
   --enamel: linear-gradient(155deg,#359db1,#225483 50%,#1c315d);
 }
 #top.parch,#goal.parch {
   color:#fff6dc;
-  background:linear-gradient(160deg,#23668c,#283c73 68%,#222b58);
+  background:linear-gradient(160deg,#1a374e,#1b2949 68%,#152039);
   border:2px solid #f3bb65;
   box-shadow:inset 0 2px #b5eaff66,0 4px #142348,0 7px 18px #071631bb;
 }
 #goal .gcell b,#goal .gline {font-weight:1000;color:#fff8e3;text-shadow:0 2px #15284f}
 #goal small {color:#b5e9ff}
 .wm {
-  background-image:linear-gradient(#fff7d0,#ffe179 48%,#d59038 53%,#ffd788);
+  background-image:linear-gradient(#e6d3a2,#d1a96b 48%,#a17445 53%,#d5b47a);
   filter:drop-shadow(0 2px 0 #433065) drop-shadow(0 5px 9px #111d4d);
 }
 .boost,body:not(.onmap) .boost {
   background:radial-gradient(ellipse at 28% 10%,#a0ffe984,transparent 56%) padding-box,
-    linear-gradient(155deg,#36b9a3,#197797 54%,#274977) padding-box,var(--metal) border-box;
+    linear-gradient(155deg,#29776d,#225068 54%,#263651) padding-box,var(--metal) border-box;
   box-shadow:inset 0 2px #f2fff680,inset 0 -5px #06385888,0 5px #142c56,0 8px 13px #10204188;
 }
 body #btAmulet.boost { background:linear-gradient(155deg,#a779d9,#6153a3 56%,#313862) padding-box,var(--metal) border-box; }
@@ -270,7 +270,7 @@ body #btAmulet.boost { background:linear-gradient(155deg,#a779d9,#6153a3 56%,#31
   color:#fff8e3;
 }
 .node.current {
-  background:linear-gradient(160deg,#68df93,#168c85 52%,#22577d);
+  background:linear-gradient(160deg,#418f7c,#226363 52%,#243d58);
   box-shadow:inset 0 2px #d2ffe590,0 4px #1b4c72,0 0 16px #56d8af66;
 }
 .voyage-nav {border-color:#ffcf80}

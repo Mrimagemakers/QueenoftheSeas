@@ -20,8 +20,8 @@ S.init = (canvas) => {
   S.scene.environment = pm.fromScene(new TH.RoomEnvironment(), 0.03).texture;
   S.scene.environmentIntensity = 0.8;
   const hemi = new TH.HemisphereLight(0xcff6ff, 0x123a52, 1.1); S.scene.add(hemi);
-  const key = new TH.DirectionalLight(0xffe7cf, 1.65); key.position.set(-0.6, 1, 1.4); S.scene.add(key);
-  const rim = new TH.DirectionalLight(0x7bdedd, 0.85); rim.position.set(0.8, -0.4, 0.8); S.scene.add(rim);
+  const key = new TH.DirectionalLight(0xffeadc, 0.92); key.position.set(-0.6, 1, 1.4); S.scene.add(key);
+  const rim = new TH.DirectionalLight(0x7bdedd, 0.43); rim.position.set(0.8, -0.4, 0.8); S.scene.add(rim);
   S.clipPlane = new TH.Plane(new TH.Vector3(0, -1, 0), 0);
   S.loader = new TH.TextureLoader();
   buildBackdrop(); buildBubbles();
@@ -100,7 +100,7 @@ void main(){
   vec3 b = texture2D(map2, (uv - 0.5) * s2 + 0.5).rgb;
   vec3 c = mix(a, b, mixv);
   float cs = caustic(vec2(vUv.x * aspect, vUv.y) * 5.0, time * 0.6);
-  c += vec3(0.20, 0.42, 0.50) * cs * 0.16 * smoothstep(0.1, 1.0, vUv.y);
+  c += vec3(0.20, 0.42, 0.50) * cs * 0.075 * smoothstep(0.1, 1.0, vUv.y);
   vec2 q = vUv - 0.5; q.x *= aspect;
   float vig = smoothstep(1.05, 0.25, length(q));
   c *= mix(0.45, 1.0, vig) * dim;
@@ -109,7 +109,7 @@ void main(){
 }`;
 function buildBackdrop() {
   const blank = new TH.DataTexture(new Uint8Array([6, 46, 67, 255]), 1, 1); blank.needsUpdate = true; blank.colorSpace = TH.SRGBColorSpace;
-  S.bgU = { map1: { value: blank }, map2: { value: blank }, mixv: { value: 0 }, time: { value: 0 }, dim: { value: 0.78 },
+  S.bgU = { map1: { value: blank }, map2: { value: blank }, mixv: { value: 0 }, time: { value: 0 }, dim: { value: 0.48 },
     s1: { value: new TH.Vector2(1, 1) }, s2: { value: new TH.Vector2(1, 1) }, aspect: { value: 1 } };
   const m = new TH.ShaderMaterial({ uniforms: S.bgU, vertexShader: bgVert, fragmentShader: bgFrag, depthWrite: false });
   S.bg = new TH.Mesh(new TH.PlaneGeometry(1, 1), m); S.bg.renderOrder = -10; S.bg.position.z = -900;
@@ -235,14 +235,14 @@ function buildGeometry() {
 function makeSet(clip) {
   const planes = clip ? [S.clipPlane] : null;
   const M = (o, phys = true) => { const m = phys ? new TH.MeshPhysicalMaterial(o) : new TH.MeshStandardMaterial(o); if (planes) m.clippingPlanes = planes; return m; };
-  const gem = (hex, extra = {}) => M({ color: hex, metalness: 0.12, roughness: 0.27, clearcoat: 0.32, clearcoatRoughness: 0.31, flatShading: true,
-    emissive: hex, emissiveIntensity: 0.035, envMapIntensity: 0.7, specularIntensity: 0.32, ior: 1.6, ...extra });
+  const gem = (hex, extra = {}) => M({ color: hex, metalness: 0.12, roughness: 0.43, clearcoat: 0.13, clearcoatRoughness: 0.31, flatShading: true,
+    emissive: hex, emissiveIntensity: 0.035, envMapIntensity: 0.42, specularIntensity: 0.24, ior: 1.6, ...extra });
   const set = {
-    creatures: Q.HEX.map(h => gem(h, { roughness: 0.29, clearcoat: 0.5, clearcoatRoughness: 0.26 })),
+    creatures: Q.HEX.map(h => gem(h, { roughness: 0.29, clearcoat: 0.19, clearcoatRoughness: 0.38 })),
     eye: M({color:0x052538,roughness:0.2},false),
     gem: [gem(0xb342d6, { iridescence: 0.22, iridescenceIOR: 1.5 }),
-      gem(0x0ca961, { roughness: 0.25, clearcoat: 0.48 }),
-      gem(0x2368ed, { roughness: 0.23, clearcoat: 0.50 })],
+      gem(0x0ca961, { roughness: 0.4, clearcoat: 0.16 }),
+      gem(0x2368ed, { roughness: 0.4, clearcoat: 0.17 })],
     pearl: M({ color: 0xe9d9c9, roughness: 0.31, metalness: 0, iridescence: 0.42, iridescenceIOR: 1.65, iridescenceThicknessRange: [180, 620],
       sheen: 0.6, sheenColor: new TH.Color(0xffd2ec), sheenRoughness: 0.4, clearcoat: 0.27, clearcoatRoughness: 0.28, envMapIntensity: 0.68 }),
     gold: M({ color: 0xf0ac43, metalness: 0.56, roughness: 0.38, envMapIntensity: 0.85 }, false),
@@ -379,7 +379,7 @@ S.animatePiece = (node, t, sel) => {
   if (u.fx && (u.sp === 'h' || u.sp === 'v')) { const p = 0.5 + 0.5 * Math.sin(t * 0.006 + u.phase); u.fx.children.forEach((c, i) => { if (i) c.position.x = (i === 1 ? -1 : 1) * (1.02 + p * 0.16); }); }
   if (u.spiral) u.spiral.rotation.z = -t * 0.004;
   if (u.fuse) u.fuse.scale.setScalar(0.1 + 0.035 * Math.sin(t * 0.012));
-  if (u.sp === 'b') { const g = b.children[0]?.userData.glow; if (g) g.material.opacity = 0.5 + 0.3 * Math.sin(t * 0.004 + u.phase); b.rotation.z = Math.sin(t * 0.0011 + u.phase) * 0.12; }
+  if (u.sp === 'b') { const g = b.children[0]?.userData.glow; if (g) g.material.opacity = 0.26 + 0.14 * Math.sin(t * 0.004 + u.phase); b.rotation.z = Math.sin(t * 0.0011 + u.phase) * 0.12; }
   if (u.turtle) { u.turtle.rotation.z = Math.sin(t * 0.0016 + u.phase) * 0.22; u.turtle.position.y = Math.sin(t * 0.003 + u.phase) * 0.05; }
 };
 S.disposeTree = (o) => { o.traverse(c => { if (c.isSprite) c.material.dispose(); }); o.parent?.remove(o); };

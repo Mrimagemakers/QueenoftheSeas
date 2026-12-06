@@ -25,8 +25,8 @@ function goldGrad(g, y0, y1) {
 }
 // Sculpted enamel controls: metal casing, recessed face and a restrained light sweep.
 const BTN = {
-  gold: { a: '#6cdd59', b: '#26943f', c: '#145831', ink: '#fff4d5', rim: true },
-  aqua: { a: '#36b9e0', b: '#1678af', c: '#194878', ink: '#edfaff', rim: true },
+  gold: { a: '#378b69', b: '#226449', c: '#173e33', ink: '#fff4d5', rim: true },
+  aqua: { a: '#427c98', b: '#305e7b', c: '#213a58', ink: '#edfaff', rim: true },
   coral: { a: '#ff8977', b: '#cb4f64', c: '#852f57', ink: '#fff2de', rim: true },
   dim: { a: '#697b81', b: '#46575e', c: '#303e47', ink: '#d0dade', rim: false }
 };
@@ -99,12 +99,12 @@ async function build(spec) {
   const R = 22 * s;
   g.save(); g.beginPath(); g.roundRect(4, 4, cw - 8, ph - 8, R); g.clip();
   const enamel = g.createLinearGradient(0, 0, 0, ph);
-  enamel.addColorStop(0, '#fff8e4');
-  enamel.addColorStop(1, '#e9f6fa');
+  enamel.addColorStop(0, '#dbc9a9');
+  enamel.addColorStop(1, '#b6c7cf');
   g.fillStyle = enamel;
   g.fillRect(0, 0, cw, ph);
   const vg = g.createRadialGradient(cw / 2, ph / 2, Math.min(cw, ph) * 0.3, cw / 2, ph / 2, Math.max(cw, ph) * 0.75);
-  vg.addColorStop(0, 'rgba(255,252,240,.65)'); vg.addColorStop(1, 'rgba(130,155,150,.12)'); g.fillStyle = vg; g.fillRect(0, 0, cw, ph);
+  vg.addColorStop(0, 'rgba(255,252,240,.16)'); vg.addColorStop(1, 'rgba(130,155,150,.12)'); g.fillStyle = vg; g.fillRect(0, 0, cw, ph);
   g.restore();
   g.beginPath(); g.roundRect(4, 4, cw - 8, ph - 8, R); g.lineWidth = 7 * s + 3; g.strokeStyle = '#4a2f0a'; g.stroke();
   g.beginPath(); g.roundRect(4, 4, cw - 8, ph - 8, R); g.lineWidth = 7 * s; g.strokeStyle = goldGrad(g, 0, ph); g.stroke();
