@@ -1,10 +1,10 @@
-/* Standalone treasure survey with desktop, VR, and AR input. */
+/* Treasure Dive uses the same mission in desktop, VR and AR. */
 (async () => {
 'use strict';
-const T = window.THREE;
+const T = window.THREE, R = window.DiveRules;
 const byId = id => document.getElementById(id);
 const status = byId('status'), count = byId('count'), replay = byId('replay');
-const ar = byId('ar'), mainScreen = byId('main-screen');
+const vr = byId('vr'), ar = byId('ar');
 let renderer;
 try {
   renderer = new T.WebGLRenderer({ alpha: true, antialias: true });
@@ -17,115 +17,240 @@ document.body.append(renderer.domElement);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.xr.enabled = true;
 renderer.xr.setReferenceSpaceType('local');
-// Reduce the number of pixels rendered for each eye on the headset.
-renderer.xr.setFramebufferScaleFactor(0.8);
 
-const scene = new T.Scene();
-const camera = new T.PerspectiveCamera(62, 1, 0.04, 50);
-scene.add(new T.HemisphereLight(0xaeefff, 0x385865, 2.1));
-const key = new T.DirectionalLight(0xffdfab, 2.5);
+const scene = new T.Scene(), camera = new T.PerspectiveCamera(62, 1, 0.04, 50);
+scene.add(new T.HemisphereLight(0xaeefff, 0x304861, 2));
+const key = new T.DirectionalLight(0xffdfab, 2.1);
 key.position.set(3, 5, 4);
 scene.add(key);
 
-const reef = new T.Group();
+const reef = new T.Group(), ocean = new T.Group();
 scene.add(reef);
-const picture = new T.TextureLoader().load('assets/bg_coral_crown_bay.webp');
+reef.add(ocean);
+const fog = new T.FogExp2(0x041d31, 0.105);
+const picture = new T.TextureLoader().load('assets/bg_midnight_trench.webp');
 picture.colorSpace = T.SRGBColorSpace;
-const backdrop = new T.Mesh(new T.SphereGeometry(18, 48, 24), new T.MeshBasicMaterial({
-  map: picture, color: 0x779aa7, side: T.BackSide
+const backdrop = new T.Mesh(new T.SphereGeometry(26, 32, 16), new T.MeshBasicMaterial({
+  map: picture, color: 0x8ca6b7, side: T.BackSide, fog: false
 }));
 scene.add(backdrop);
 
-const base = new T.Mesh(new T.CylinderGeometry(1.35, 1.45, 0.14, 48), new T.MeshStandardMaterial({
-  color: 0x164b50, roughness: 0.85
+function mesh(geometry, material, parent, x, y, z) {
+  const node = new T.Mesh(geometry, material);
+  node.position.set(x, y, z);
+  parent.add(node);
+  return node;
+}
+const stone = new T.MeshStandardMaterial({ color: 0x183b47, roughness: 0.94 });
+const patina = new T.MeshStandardMaterial({ color: 0x32605f, roughness: 0.85 });
+const metal = new T.MeshStandardMaterial({ color: 0x4d4831, roughness: 0.65, metalness: 0.4 });
+const rockGeo = new T.DodecahedronGeometry(0.7);
+const pillarGeo = new T.CylinderGeometry(0.16, 0.25, 1, 7);
+const ringGeo = new T.TorusGeometry(0.25, 0.032, 8, 24);
+const sand = mesh(new T.CircleGeometry(15, 32), stone, ocean, 0, -1.25, -4);
+sand.rotation.x = -Math.PI / 2;
+for (let i = 0; i < 27; i++) {
+  const x = Math.sin(i * 2.4) * (2 + i * 0.12);
+  const rock = mesh(rockGeo, i % 2 ? stone : patina, ocean, x, -1.1, -0.7 - i * 0.39);
+  rock.scale.setScalar(0.55 + 0.62 * (i % 4));
+  rock.rotation.set(i, i * 0.6, i * 0.4);
+}
+const sites = [new T.Group(), new T.Group(), new T.Group()];
+sites.forEach(group => reef.add(group));
+for (let i = 0; i < 16; i++) {
+  const side = i % 2 ? 1 : -1;
+  const coral = mesh(pillarGeo, patina, sites[0], side * (1.1 + i % 5 * 0.17), -0.77, -0.5 - i * 0.14);
+  coral.scale.set(0.35, 0.35 + i % 5 * 0.15, 0.35);
+  coral.rotation.z = side * (0.1 + i % 4 * 0.17);
+}
+for (let i = 0; i < 5; i++) {
+  const rib = mesh(ringGeo, metal, sites[1], 0, -0.82, -0.65 - i * 0.48);
+  rib.scale.set(5.8, 2.8, 2.7);
+}
+for (const x of [-1.52, 1.52]) {
+  const pillar = mesh(pillarGeo, stone, sites[2], x, -0.18, -0.74);
+  pillar.scale.set(1.5, 1.9, 1.5);
+}
+const arch = mesh(ringGeo, metal, sites[2], 0, 0.39, -0.8);
+arch.scale.setScalar(5.2);
+
+const motes = new T.BufferGeometry();
+const particles = new Float32Array(126);
+for (let i = 0; i < particles.length; i += 3) {
+  particles[i] = Math.sin(i * 4.13) * 4;
+  particles[i + 1] = (i * 0.091) % 4 - 1.25;
+  particles[i + 2] = -0.6 - (i * 0.127) % 7;
+}
+motes.setAttribute('position', new T.BufferAttribute(particles, 3));
+const bubbles = new T.Points(motes, new T.PointsMaterial({
+  color: 0x8cdef4, size: 0.038, opacity: 0.55, transparent: true, depthWrite: false
 }));
-base.position.set(0, -0.65, -0.18);
-reef.add(base);
+ocean.add(bubbles);
 
-const colors = [0xad5be4, 0x239974, 0x387dd8, 0xf2e4db, 0xdca34e, 0x26babe];
-const shapes = [
-  new T.IcosahedronGeometry(0.16), new T.BoxGeometry(0.22, 0.27, 0.21),
-  new T.OctahedronGeometry(0.18), new T.SphereGeometry(0.14, 22, 16),
-  new T.TorusGeometry(0.1, 0.045, 10, 22), new T.DodecahedronGeometry(0.15)
-];
-const relics = colors.map((color, i) => {
-  const mesh = new T.Mesh(shapes[i], new T.MeshStandardMaterial({
-    color, roughness: 0.35, metalness: 0.3, emissive: color, emissiveIntensity: 0.09
-  }));
-  mesh.position.set((i % 3 - 1) * 0.63, i < 3 ? 0.22 : -0.28, i < 3 ? -0.24 : 0.05);
-  mesh.userData.height = mesh.position.y;
-  reef.add(mesh);
-  return mesh;
-});
-
-function panel(y, width, height, action) {
+function panel(x, y, z, width, height, action) {
   const canvas = document.createElement('canvas');
-  canvas.width = 768; canvas.height = 192;
-  const ctx = canvas.getContext('2d');
-  const texture = new T.CanvasTexture(canvas);
+  canvas.width = 768; canvas.height = 216;
+  const ctx = canvas.getContext('2d'), texture = new T.CanvasTexture(canvas);
   texture.colorSpace = T.SRGBColorSpace;
-  const mesh = new T.Mesh(new T.PlaneGeometry(width, height), new T.MeshBasicMaterial({ map: texture }));
-  mesh.position.set(0, y, 0.15);
-  mesh.userData.action = action;
-  reef.add(mesh);
+  const node = mesh(new T.PlaneGeometry(width, height), new T.MeshBasicMaterial({ map: texture, fog: false }), reef, x, y, z);
+  node.userData.action = action;
+  let last = '';
   return {
-    mesh,
-    write(text) {
+    node,
+    write(title, subtitle = '', detail = '') {
+      const signature = [title, subtitle, detail].join('|');
+      if (signature === last) return;
+      last = signature;
       ctx.fillStyle = '#082c37';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.strokeStyle = '#e6b955';
-      ctx.lineWidth = 9;
-      ctx.strokeRect(5, 5, canvas.width - 10, canvas.height - 10);
-      ctx.fillStyle = '#fff0c6';
-      ctx.font = 'bold 48px Georgia';
+      ctx.fillRect(0, 0, 768, 216);
+      ctx.strokeStyle = '#d5ae59';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(5, 5, 758, 206);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(text, canvas.width / 2, canvas.height / 2, canvas.width - 60);
+      ctx.fillStyle = '#ffdf97';
+      ctx.font = 'bold 48px Georgia';
+      ctx.fillText(title, 384, subtitle ? 57 : 108, 714);
+      ctx.fillStyle = '#cff7f7';
+      ctx.font = 'bold 34px sans-serif';
+      if (subtitle) ctx.fillText(subtitle, 384, detail ? 113 : 147, 714);
+      if (detail) ctx.fillText(detail, 384, 169, 714);
       texture.needsUpdate = true;
     }
   };
 }
-const heading = panel(0.69, 1.9, 0.30);
-const exit = panel(0.62, 1.45, 0.30, async () => {
-  if (!session || returningHome) return;
-  returningHome = true;
-  exit.write('Returning home…');
-  try {
-    await session.end();
-  } catch {
-    returningHome = false;
-    exit.write('‹ Back to Home');
-  }
-});
-exit.write('‹ Back to Home');
-exit.mesh.visible = false;
+const heading = panel(0, 0.93, 0.02, 2.54, 0.49);
+const advance = panel(0, -0.8, 0.26, 1.19, 0.29, 'next');
+const exit = panel(1.06, -0.8, 0.18, 0.67, 0.26, 'exit');
+exit.write('Home');
+exit.node.visible = false;
 
-let session = null, placed = true, launchPending = false, returningHome = false, collected = 0;
-const ray = new T.Raycaster(), origin = new T.Vector3(), direction = new T.Vector3();
-const forward = new T.Vector3(), rotation = new T.Quaternion();
-const pointer = new T.Vector2();
-function refreshCount() {
-  const label = 'Relics recovered ' + collected + ' / ' + relics.length;
-  count.textContent = collected === relics.length ? label + ' · Dive complete!' : label;
-  heading.write(collected === relics.length ? 'Dive complete!' : label);
+const targetGeo = [new T.IcosahedronGeometry(0.17), new T.OctahedronGeometry(0.18), new T.DodecahedronGeometry(0.16)];
+const jewelMats = [0x57d7ee, 0xca7cff, 0xffb650].map(color => new T.MeshStandardMaterial({
+  color, emissive: color, emissiveIntensity: 0.32, metalness: 0.25, roughness: 0.4
+}));
+const targetPositions = [
+  [[-1.06, 0.12, -0.2], [0.88, 0.27, -0.5], [0.15, -0.32, 0.06]],
+  [[0.88, 0.19, 0], [-0.97, -0.26, -0.25], [-0.05, 0.31, -0.43]],
+  [[-1.02, 0.27, -0.24], [0.93, 0.17, -0.32], [0.05, -0.34, -0.34]]
+];
+const targets = targetGeo.map((geometry, index) => {
+  const node = mesh(geometry, jewelMats[index], reef, 0, 0, 0);
+  node.userData.index = index;
+  node.userData.action = 'target';
+  return node;
+});
+const seals = targets.map((_, index) => {
+  const seal = panel(0, 0, 0, 0.34, 0.28, 'target');
+  seal.node.userData.index = index;
+  seal.write(String(index + 1));
+  return seal.node;
+});
+const ivory = new T.MeshStandardMaterial({ color: 0xffecbf, emissive: 0xffc66a, emissiveIntensity: 0.38, roughness: 0.28 });
+const pearl = mesh(new T.SphereGeometry(0.105, 12, 10), ivory, reef, -0.35, 0.44, 0.05);
+pearl.userData.action = 'pearl';
+
+const patrol = new T.Group();
+reef.add(patrol);
+const eelSkin = new T.MeshStandardMaterial({ color: 0x4b7883, roughness: 0.72 });
+const eye = new T.MeshBasicMaterial({ color: 0xff855f });
+const segment = new T.SphereGeometry(1, 9, 7);
+const segments = Array.from({ length: 7 }, (_, i) => {
+  const body = mesh(segment, eelSkin, patrol, -i * 0.107, 0, 0);
+  body.scale.set(0.14, 0.12 - i * 0.011, 0.12 - i * 0.011);
+  body.userData.action = 'patrol';
+  return body;
+});
+for (const z of [-0.108, 0.108]) mesh(segment, eye, patrol, 0.065, 0.04, z).scale.setScalar(0.025);
+
+let session = null, placed = true, launchPending = false, dive = R.createDive();
+let returningHome = false;
+let lastFrame = null, notice = '', noticeUntil = 0, lastHud = '';
+const recordKey = 'qos_treasure_dive_v2';
+const ranks = ['Bronze', 'Silver', 'Gold'];
+let best = null;
+try {
+  const saved = JSON.parse(localStorage.getItem(recordKey));
+  if (ranks.includes(saved?.medal) && Number.isFinite(saved.time) && saved.time >= 0) best = saved;
+} catch {}
+function saveBest() {
+  const medal = R.medal(dive), time = R.seconds(dive);
+  if (best && (ranks.indexOf(best.medal) > ranks.indexOf(medal) || (best.medal === medal && best.time <= time))) return;
+  best = { medal, time };
+  try { localStorage.setItem(recordKey, JSON.stringify(best)); } catch {}
+}
+function refresh() {
+  const site = R.sites[dive.site];
+  const time = R.seconds(dive), pearls = R.count(dive.pearls), recovered = R.count(dive.mask);
+  const message = performance.now() < noticeUntil ? notice : '';
+  const nextVisible = dive.mask === 7;
+  const objective = dive.complete ? R.medal(dive) + ' medal' :
+    message || (nextVisible ? (dive.site === 2 ? 'Vault recovered' : 'Station cleared') : site.objective);
+  const progress = (dive.complete ? 'Total ' : recovered + ' / 3 · ') + pearls + ' / 3 pearls · ' + time + 's';
+  const title = dive.complete ? 'Dive complete' : site.name;
+  heading.write(title, objective, progress);
+  const html = title + ' · ' + objective + ' · ' + progress + (best ? ' · Best ' + best.medal + ' ' + best.time + 's' : '');
+  if (html !== lastHud) { count.textContent = html; lastHud = html; }
+  advance.node.visible = nextVisible;
+  advance.write(dive.complete ? 'Dive again' : dive.site === 2 ? 'Finish dive' : 'Next station');
+  sites.forEach((group, index) => { group.visible = index === dive.site; });
+  targets.forEach((node, index) => {
+    const visible = !dive.complete && !(dive.mask & (1 << index));
+    node.visible = visible && dive.site !== 1;
+    seals[index].visible = visible && dive.site === 1;
+  });
+  pearl.visible = !dive.complete && !nextVisible && !(dive.pearls & (1 << dive.site));
+  patrol.visible = dive.site === 2 && !nextVisible;
+}
+function placeTargets() {
+  targetPositions[dive.site].forEach(([x, y, z], index) => {
+    targets[index].position.set(x, y, z);
+    seals[index].position.set(x, y, z);
+  });
 }
 function reset() {
-  collected = 0;
-  relics.forEach(mesh => { mesh.visible = true; });
-  refreshCount();
+  dive = R.createDive();
+  noticeUntil = 0;
+  placeTargets();
+  refresh();
 }
 reset();
 replay.addEventListener('click', reset);
+
+const ray = new T.Raycaster(), origin = new T.Vector3(), direction = new T.Vector3();
+const forward = new T.Vector3(), rotation = new T.Quaternion(), pointer = new T.Vector2();
+function aim() {
+  return ray.intersectObjects([
+    ...targets, ...seals, pearl, advance.node, exit.node
+  ].filter(node => node.visible).concat(patrol.visible ? segments : []), false)[0];
+}
 function select() {
-  if (!placed) return;
-  const targets = relics.filter(mesh => mesh.visible);
-  if (exit.mesh.visible) targets.push(exit.mesh);
-  const hit = ray.intersectObjects(targets, false)[0]?.object;
+  if (!placed || returningHome) return;
+  const hit = aim()?.object;
   if (!hit) return;
-  if (hit.userData.action) { hit.userData.action(); return; }
-  hit.visible = false;
-  collected++;
-  refreshCount();
+  const { action, index } = hit.userData;
+  if (action === 'exit') {
+    if (!session) return;
+    returningHome = true;
+    exit.write('Returning');
+    session.end().catch(() => { returningHome = false; exit.write('Home'); });
+    return;
+  }
+  if (action === 'next' && dive.complete) { reset(); return; }
+  const penalty = dive.penalty;
+  if (!R.select(dive, action, index)) return;
+  if (action === 'next') {
+    noticeUntil = 0;
+    placeTargets();
+    if (dive.complete) saveBest();
+  } else if (penalty !== dive.penalty) {
+    notice = action === 'patrol' ? 'Patrol hit · +3 seconds' : 'Wrong seal · +2 seconds';
+    noticeUntil = performance.now() + 1400;
+  } else if (action === 'pearl') {
+    notice = 'Bonus pearl recovered';
+    noticeUntil = performance.now() + 1100;
+  }
+  refresh();
 }
 renderer.domElement.addEventListener('pointerup', event => {
   if (session) return;
@@ -136,33 +261,40 @@ renderer.domElement.addEventListener('pointerup', event => {
   select();
 });
 
+const controllers = [];
+function controllerRay(controller) {
+  controller.getWorldPosition(origin);
+  controller.getWorldQuaternion(rotation);
+  ray.set(origin, direction.set(0, 0, -1).applyQuaternion(rotation));
+}
 for (let i = 0; i < 2; i++) {
   const controller = renderer.xr.getController(i);
   const line = new T.Line(new T.BufferGeometry().setFromPoints([
-    new T.Vector3(0, 0, -0.08), new T.Vector3(0, 0, -3)
+    new T.Vector3(), new T.Vector3(0, 0, -1)
   ]), new T.LineBasicMaterial({ color: 0x8ce7dd, transparent: true, opacity: 0.62 }));
   line.visible = false;
   controller.add(line);
   scene.add(controller);
+  controllers.push({ controller, line });
   controller.addEventListener('connected', event => {
     line.visible = event.data.targetRayMode === 'tracked-pointer';
   });
   controller.addEventListener('disconnected', () => { line.visible = false; });
-  controller.addEventListener('select', () => {
-    controller.getWorldPosition(origin);
-    controller.getWorldQuaternion(rotation);
-    ray.set(origin, direction.set(0, 0, -1).applyQuaternion(rotation));
+  controller.addEventListener('selectstart', () => {
+    controllerRay(controller);
     select();
   });
 }
-
+function environment(immersiveAR) {
+  backdrop.visible = ocean.visible = !immersiveAR;
+  scene.fog = immersiveAR ? null : fog;
+}
 function preview() {
-  reef.position.set(0, -0.13, -Math.max(3.2, 1.65 / (innerWidth / innerHeight)));
+  reef.position.set(0, innerHeight < 620 ? -0.28 : -0.12, -Math.max(3.3, 2.64 / (innerWidth / innerHeight)));
   reef.rotation.y = 0;
   reef.visible = true;
-  backdrop.visible = true;
-  exit.mesh.visible = false;
-  heading.mesh.position.y = 0.69;
+  environment(false);
+  exit.node.visible = false;
   placed = true;
 }
 function resize() {
@@ -171,9 +303,9 @@ function resize() {
   camera.updateProjectionMatrix();
   if (!session) preview();
 }
-preview();
 resize();
 addEventListener('resize', resize);
+let clockStamp = '';
 renderer.setAnimationLoop((time, frame) => {
   if (session && !placed && frame) {
     const reference = renderer.xr.getReferenceSpace();
@@ -184,67 +316,95 @@ renderer.setAnimationLoop((time, frame) => {
       forward.y = 0;
       if (forward.lengthSq() < 0.001) forward.set(0, 0, -1);
       forward.normalize();
-      reef.position.set(position.x + forward.x * 2.1, position.y - 0.12, position.z + forward.z * 2.1);
+      reef.position.set(position.x + forward.x * 2.45, position.y - 0.13, position.z + forward.z * 2.45);
       reef.rotation.y = Math.atan2(-forward.x, -forward.z);
       reef.visible = true;
       placed = true;
     }
   }
-  relics.forEach((mesh, i) => {
-    if (!mesh.visible) return;
-    mesh.rotation.y = time * 0.0007 + i;
-    mesh.position.y = mesh.userData.height + Math.sin(time * 0.002 + i) * 0.04;
+  const running = placed && (session ? session.visibilityState === 'visible' : !document.hidden);
+  if (running && lastFrame !== null) R.tick(dive, Math.min(0.25, Math.max(0, (time - lastFrame) / 1000)));
+  lastFrame = running ? time : null;
+  const positions = targetPositions[dive.site];
+  targets.forEach((node, i) => {
+    node.rotation.y = time * 0.001 + i;
+    node.position.y = positions[i][1] + Math.sin(time * 0.002 + i) * (dive.site === 2 ? 0.12 : 0.055);
+    node.position.x = positions[i][0] + (dive.site === 2 ? Math.sin(time * 0.0016 + i) * 0.21 : 0);
   });
+  pearl.position.y = -0.3 + Math.sin(time * 0.0033) * 0.13;
+  pearl.position.x = -0.77 + Math.cos(time * 0.00125) * 0.25;
+  if (ocean.visible) bubbles.position.y = 0.22 + Math.sin(time * 0.00047) * 0.22;
+  if (patrol.visible) {
+    const angle = time * 0.0018;
+    patrol.position.set(1.2 * Math.sin(angle), -0.06 + 0.18 * Math.sin(angle * 2), 0.29);
+    patrol.rotation.y = Math.cos(angle) < 0 ? Math.PI : 0;
+    segments.forEach((node, i) => { node.position.y = Math.sin(time * 0.009 - i * 0.65) * 0.048; });
+  }
+  if (running && headingsChanged()) refresh();
+  if (session && placed) {
+    reef.updateMatrixWorld(true);
+    for (const { controller, line } of controllers) {
+      if (!line.visible) continue;
+      controllerRay(controller);
+      const hit = aim();
+      line.scale.z = hit?.distance ?? 3.5;
+      line.material.color.setHex(hit ? 0xffe099 : 0x8ce7dd);
+    }
+  }
   renderer.render(scene, camera);
 });
+function headingsChanged() {
+  const stamp = R.seconds(dive) + ':' + (performance.now() < noticeUntil);
+  if (stamp === clockStamp) return false;
+  clockStamp = stamp;
+  return true;
+}
 
 const supports = async name => {
   try { return !!(await navigator.xr?.isSessionSupported(name)); } catch { return false; }
 };
-const hasAR = await supports('immersive-ar');
+const [hasVR, hasAR] = await Promise.all([supports('immersive-vr'), supports('immersive-ar')]);
 function buttons() {
+  vr.disabled = !hasVR || launchPending || !!session;
   ar.disabled = !hasAR || launchPending || !!session;
 }
 buttons();
-status.textContent = hasAR
-  ? 'Enter AR or play on this screen.'
-  : 'Immersive AR is unavailable in this browser. The on-screen dive is ready to play.';
+status.textContent = hasVR || hasAR
+  ? 'Use a controller trigger in XR, or tap targets on this screen.'
+  : 'Play here by clicking or tapping targets.';
 async function enter(name) {
   if (session || launchPending) return;
   launchPending = true;
   buttons();
   let requested;
-  let returnOnEnd = true;
   try {
     requested = await navigator.xr.requestSession(name);
     session = requested;
+    returningHome = false;
+    exit.write('Home');
+    lastFrame = null;
     requested.addEventListener('end', () => {
       session = null;
-      if (returnOnEnd) {
-        queueMicrotask(() => {
-          renderer.setAnimationLoop(null);
-          location.replace(mainScreen.href);
-        });
-      }
+      if (returningHome) { location.replace(byId('main-screen').href); return; }
+      lastFrame = null;
+      resize(); buttons();
+      status.textContent = 'Dive ended. Rejoin XR or continue here.';
     }, { once: true });
     placed = false;
     reef.visible = false;
-    backdrop.visible = name === 'immersive-vr';
-    returningHome = false;
-    exit.write('‹ Back to Home');
-    heading.mesh.position.y = 0.98;
-    exit.mesh.visible = true;
+    environment(name === 'immersive-ar');
+    exit.node.visible = true;
     await renderer.xr.setSession(requested);
   } catch {
-    returnOnEnd = false;
     if (requested) await requested.end().catch(() => {});
     session = null;
-    preview(); resize();
-    status.textContent = 'Could not start this immersive mode. Check device permissions or play on this screen.';
+    resize();
+    status.textContent = 'Could not start immersive mode. Check device permissions or continue here.';
   } finally {
     launchPending = false;
     buttons();
   }
 }
+vr.addEventListener('click', () => enter('immersive-vr'));
 ar.addEventListener('click', () => enter('immersive-ar'));
 })();
