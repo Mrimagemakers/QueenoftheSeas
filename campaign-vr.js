@@ -3,14 +3,17 @@
 'use strict';
 const Q = window.QOS, T = window.THREE;
 const { S, B, U, Pop, Snd } = Q;
-const button = document.getElementById('campaign-vr');
+const vrButton = document.getElementById('campaign-vr');
+const arButton = document.getElementById('campaign-ar');
 const byId = id => document.getElementById(id);
 
 Q.initCampaignVR = async () => {
   const xr = navigator.xr;
-  try {
-    if (!await xr?.isSessionSupported('immersive-vr')) return;
-  } catch { return; }
+  const modes = [['immersive-vr', vrButton], ['immersive-ar', arButton]];
+  const supported = await Promise.all(modes.map(async ([mode]) => {
+    try { return await xr?.isSessionSupported(mode); } catch { return false; }
+  }));
+  if (!supported.some(Boolean)) return;
 
   const renderer = S.renderer;
   renderer.xr.enabled = true;
@@ -57,11 +60,22 @@ Q.initCampaignVR = async () => {
     texture.needsUpdate = true;
   };
 
+  const arControls = [
+    ['Trident', 'btTrident', 'cTrident'], ['Amulet', 'btAmulet', 'cAmulet'],
+    ['Tools', 'btTools'], ['Pearl Shop', 'btShop', 'cChest'],
+    ['Help', 'bHelp'], ['Pause', 'bPause'], ['Sound', 'bSound'], ['Reposition']
+  ].map(([label, id, count]) => ({
+    label, id, count, ...makePanel(0.49, 0.19, 384, 128), previous: ''
+  }));
+  const arStats = makePanel(2.07, 0.14, 1024, 72);
   const ray = new T.Raycaster();
   const origin = new T.Vector3(), forward = new T.Vector3();
   const rotation = new T.Quaternion();
   let session, opening = false, placed = false, returning = false, mapPending = false;
-  let hudText = '';
+  let hudText = '', statsText = '', mode = '', hitSource = null;
+  const surface = new T.Vector3(), surfaceUp = new T.Vector3();
+  let hasSurface = false, placeOnSurface = false;
+  const isAR = () => mode === 'immersive-ar';
   const requestHome = async () => {
     if (!session || returning) return;
     returning = true;
@@ -70,16 +84,45 @@ Q.initCampaignVR = async () => {
     catch { returning = false; draw(home, '‹ Back to Home'); }
   };
 
-  const targets = [home.mesh, board];
+  const vrTargets = [home.mesh, board];
+  const arTargets = [...vrTargets, ...arControls.map(control => control.mesh)];
+  function hitTest() {
+    intersections.length = 0;
+    ray.intersectObjects(isAR() ? arTargets : vrTargets, false, intersections);
+    return intersections[0];
+  }
+  function selectHit(hit) {
+    if (!hit) return;
+    if (hit.object === home.mesh) { requestHome(); return; }
+    if (hit.object !== board) {
+      if (Pop.open) return;
+      const control = arControls.find(item => item.mesh === hit.object);
+      if (control?.id) byId(control.id).click();
+      else if (control) { placeOnSurface = hasSurface; placed = false; }
+      return;
+    }
+    const { x, y } = boardPoint(hit);
+    if (Pop.open) Pop.pointerDown(x, y);
+    else if (B.canPlay() && B.cellAt(x, y)) { B.down(x, y); B.up(x, y); }
+  }
+  function arSelect(event) {
+    if (!placed || returning || !session) return;
+    const reference = renderer.xr.getReferenceSpace();
+    const pose = reference && event.frame.getPose(event.inputSource.targetRaySpace, reference);
+    if (!pose) return;
+    const { position, orientation } = pose.transform;
+    origin.set(position.x, position.y, position.z);
+    forward.set(0, 0, -1).applyQuaternion(orientation);
+    ray.set(origin, forward);
+    selectHit(hitTest());
+  }
   const intersections = [];
   const controllers = [];
   function aim(controller) {
     controller.getWorldPosition(origin);
     controller.getWorldQuaternion(rotation);
     ray.set(origin, forward.set(0, 0, -1).applyQuaternion(rotation));
-    intersections.length = 0;
-    ray.intersectObjects(targets, false, intersections);
-    return intersections[0];
+    return hitTest();
   }
   const boardPoint = hit => ({ x: hit.uv.x * S.W, y: (1 - hit.uv.y) * S.H });
 
@@ -105,13 +148,7 @@ Q.initCampaignVR = async () => {
     controller.addEventListener('connected', e => { beam.visible = e.data.targetRayMode === 'tracked-pointer'; });
     controller.addEventListener('disconnected', () => { beam.visible = false; outline.visible = false; });
     controller.addEventListener('selectstart', () => {
-      if (!placed || returning || !session) return;
-      const hit = aim(controller);
-      if (!hit) return;
-      if (hit.object === home.mesh) { requestHome(); return; }
-      const { x, y } = boardPoint(hit);
-      if (Pop.open) Pop.pointerDown(x, y);
-      else if (B.canPlay() && B.cellAt(x, y)) { B.down(x, y); B.up(x, y); }
+      if (placed && !returning && session && !isAR()) selectHit(aim(controller));
     });
   }
 
@@ -125,8 +162,18 @@ Q.initCampaignVR = async () => {
       return false;
     }
 
+    const reference = renderer.xr.getReferenceSpace();
+    if (isAR() && reference && hitSource) {
+      const hit = frame.getHitTestResults(hitSource)[0]?.getPose(reference);
+      hasSurface = !!hit;
+      if (hit) {
+        const p = hit.transform.position;
+        surfaceUp.set(0, 1, 0).applyQuaternion(hit.transform.orientation);
+        hasSurface = surfaceUp.y > 0.85;
+        surface.set(p.x, p.y, p.z);
+      }
+    }
     if (!placed) {
-      const reference = renderer.xr.getReferenceSpace();
       const pose = reference && frame.getViewerPose(reference);
       if (!pose) return true;
       const { position, orientation } = pose.transform;
@@ -135,16 +182,39 @@ Q.initCampaignVR = async () => {
       if (forward.lengthSq() < 0.001) forward.set(0, 0, -1);
       forward.normalize();
       station.position.set(position.x + forward.x * 2.3, position.y - 0.13, position.z + forward.z * 2.3);
+      if (isAR()) {
+        station.position.set(position.x + forward.x * 2.0, position.y - 0.10, position.z + forward.z * 2.0);
+        if (placeOnSurface) {
+          station.position.set(surface.x, Math.max(surface.y + 0.65, position.y - 0.26), surface.z);
+          forward.set(surface.x - position.x, 0, surface.z - position.z).normalize();
+        }
+        placeOnSurface = false;
+      }
       station.rotation.y = Math.atan2(-forward.x, -forward.z);
       station.updateMatrixWorld(true);
       placed = true;
     }
 
     const aspect = S.W / S.H;
-    const height = Math.min(1.65, 2.65 / aspect);
+    const height = isAR() ? Math.min(1.40, 2.15 / aspect) : Math.min(1.65, 2.65 / aspect);
     board.scale.set(height * aspect, height, 1);
     hud.mesh.position.set(0, height / 2 + 0.12, 0.01);
-    home.mesh.position.set(0, -height / 2 - 0.14, 0.01);
+    home.mesh.position.set(0, -height / 2 - (isAR() ? 0.57 : 0.14), 0.01);
+    if (isAR()) {
+      arStats.mesh.position.set(0, height / 2 + 0.31, 0.01);
+      const stats = `Pearls ${byId('sPearls').textContent}   ·   Stars ${byId('sStars').textContent}   ·   ${byId('sRank').textContent}`;
+      if (stats !== statsText) { draw(arStats, stats); statsText = stats; }
+      arControls.forEach((control, i) => {
+        control.mesh.position.set((i % 4 - 1.5) * 0.52, -height / 2 - 0.13 - Math.floor(i / 4) * 0.21, 0.01);
+        let label = control.label;
+        if (control.count) label += ' ' + byId(control.count).textContent;
+        if (control.id === 'bSound') label += Snd.on ? ' On' : ' Off';
+        if ((control.id === 'btTrident' && B.armed === 'trident') || (control.id === 'btAmulet' && B.armed === 'amulet')) label = '✓ ' + label;
+        const subtitle = control.id ? '' : (hasSurface ? 'Place above surface' : 'Center in front');
+        const text = label + subtitle;
+        if (text !== control.previous) { draw(control, label, subtitle); control.previous = text; }
+      });
+    }
     station.updateMatrixWorld(true);
     const title = `Expedition ${B.level?.n ?? Q.P.unlocked}  ·  Moves ${byId('gMovesN').textContent}  ·  Score ${byId('gScoreN').textContent}`;
     const goal = byId('gText').textContent;
@@ -181,38 +251,60 @@ Q.initCampaignVR = async () => {
       outline.scale.set(B.cs / S.W * board.scale.x, B.cs / S.H * board.scale.y, 1);
       outline.visible = true;
     }
-    renderer.render(room, camera);
+    if (isAR()) {
+      const alpha = renderer.getClearAlpha();
+      renderer.setClearAlpha(0);
+      try { renderer.render(room, camera); } finally { renderer.setClearAlpha(alpha); }
+    } else renderer.render(room, camera);
     return true;
   };
 
-  button.disabled = false;
-  button.title = 'Play the expedition in immersive VR';
-  if (location.hash === '#play-vr') button.focus();
-  button.addEventListener('click', async () => {
-    if (opening || session) return;
-    opening = true; button.disabled = true; Snd.unlock();
-    let requested;
-    try {
-      requested = await xr.requestSession('immersive-vr');
-      session = requested; placed = false; returning = false;
-      draw(home, '‹ Back to Home');
-      requested.addEventListener('end', () => {
+  modes.forEach(([sessionMode, button], index) => {
+    const ar = sessionMode === 'immersive-ar';
+    if (!supported[index]) return;
+    button.disabled = false;
+    button.title = ar ? 'Play the expedition in augmented reality' : 'Play the expedition in immersive VR';
+    if (location.hash === (ar ? '#play-ar' : '#play-vr')) button.focus();
+    button.addEventListener('click', async () => {
+      if (opening || session) return;
+      opening = true; button.disabled = true; Snd.unlock();
+      let requested;
+      try {
+        requested = await xr.requestSession(sessionMode, ar ? { optionalFeatures: ['hit-test'] } : undefined);
+        session = requested; mode = sessionMode; placed = false; returning = false;
+        hasSurface = false; placeOnSurface = false;
+        reef.visible = !ar;
+        arStats.mesh.visible = ar;
+        arControls.forEach(control => { control.mesh.visible = ar; });
+        draw(home, '‹ Back to Home');
+        if (ar) requested.addEventListener('selectstart', arSelect);
+        requested.addEventListener('end', () => {
+          hitSource?.cancel();
+          hitSource = null;
+          session = null;
+          if (returning) mapPending = true;
+        }, { once: true });
+        await renderer.xr.setSession(requested);
+        if (session !== requested) return;
+        if (U.screen === 'map') {
+          if (Pop.open) Pop.close();
+          U.startLevel(Math.min(Q.P.unlocked, Q.LEVELS));
+        }
+        if (ar && requested.requestHitTestSource) {
+          requested.requestReferenceSpace('viewer')
+            .then(space => requested.requestHitTestSource({ space })).then(source => {
+              if (session === requested) hitSource = source;
+              else source.cancel();
+            }).catch(() => {});
+        }
+      } catch {
+        if (requested && session === requested) await requested.end().catch(() => {});
         session = null;
-        if (returning) mapPending = true;
-      }, { once: true });
-      await renderer.xr.setSession(requested);
-      if (session !== requested) return;
-      if (U.screen === 'map') {
-        if (Pop.open) Pop.close();
-        U.startLevel(Math.min(Q.P.unlocked, Q.LEVELS));
+        U.say(`Could not start immersive ${ar ? 'AR' : 'VR'}. Try again from the game screen.`, 3200);
+      } finally {
+        opening = false; button.disabled = false;
       }
-    } catch {
-      if (requested && session === requested) await requested.end().catch(() => {});
-      session = null;
-      U.say('Could not start immersive VR. Try the VR button again.', 3200);
-    } finally {
-      opening = false; button.disabled = false;
-    }
+    });
   });
 };
 })();

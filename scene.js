@@ -9,7 +9,8 @@ S.time = 0;
 S.FOV = 30;
 
 S.init = (canvas) => {
-  const r = S.renderer = new TH.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
+  const r = S.renderer = new TH.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+  r.setClearAlpha(1);
   r.setPixelRatio(S.dpr);
   r.outputColorSpace = TH.SRGBColorSpace;
   r.toneMapping = TH.NeutralToneMapping; r.toneMappingExposure = 1.0;
