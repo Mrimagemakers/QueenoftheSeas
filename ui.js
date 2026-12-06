@@ -28,7 +28,7 @@ U.makeIcons = () => {
 // ---------- HUD ----------
 U.init = () => {
   $('badge').onclick = () => { Snd.unlock(); Snd.play('tap'); U.showLog(); };
-  $('janBtn').onclick = () => { Snd.unlock(); U.janice('cheer'); U.say(U.tip(), 3200); };
+  $('janBtn').onclick = () => { Snd.unlock(); U.janice('cheer'); U.say(U.tip(), 5800, 'point'); };
   $('bHelp').onclick = () => { Snd.unlock(); Snd.play('tap'); U.showHowto(); };
   $('bPause').onclick = () => { Snd.unlock(); Snd.play('tap'); U.pauseRequest(); };
   $('bSound').onclick = () => { Snd.unlock(); Snd.set(!Snd.on); U.syncSound(); if (Snd.on) Snd.play('tap'); };
@@ -38,7 +38,7 @@ U.init = () => {
   $('btTools').onclick = () => U.showTools();
   $('btVoyage').onclick = () => { Snd.unlock(); U.showVoyage(); };
   $('btShop').onclick = () => { Snd.unlock(); Snd.play('tap'); U.showShop(); };
-  Snd.listeners.push(() => U.syncSound()); U.syncSound();
+  Snd.listeners.push(() => { U.syncSound(); if (!Snd.on) window.JaniceGuide.stop(); }); U.syncSound();
   Q.onProgress(() => { U.syncTop(); U.refreshBoosters(); if (U.screen === 'map') { U.refreshMap(); U.syncGoal(); } });
   U.buildMap();
 };
@@ -98,6 +98,8 @@ U.flyToGoal = (t, x, y) => {
 let bubbleTimer = null;
 U.say = (text, ms = 1800, pose) => {
   if (pose) U.janice(pose);
+  if (!S.renderer.xr.isPresenting) window.JaniceGuide.renderPortrait($('janBtn'));
+  if (pose === 'point' || pose === 'cheer' || pose === 'worried') window.JaniceGuide.say(text);
   const b = $('bubble'); b.textContent = text; b.hidden = false;
   const f = $('janBtn').getBoundingClientRect();
   const bw = Math.min(300, window.innerWidth * 0.7);
@@ -112,9 +114,10 @@ U.say = (text, ms = 1800, pose) => {
     b.classList.add('show');
   });
   clearTimeout(bubbleTimer);
+  U.guideCaption = text;
   if (ms > 0) bubbleTimer = setTimeout(() => U.hideBubble(), ms);
 };
-U.hideBubble = () => { clearTimeout(bubbleTimer); $('bubble').classList.remove('show'); };
+U.hideBubble = () => { clearTimeout(bubbleTimer); U.guideCaption = ''; $('bubble').classList.remove('show'); };
 U.janice = (pose) => {
   const f = $('janBtn'); f.classList.remove('cheer', 'worried'); void f.offsetWidth;
   if (pose === 'cheer' || pose === 'worried') f.classList.add(pose);
@@ -124,6 +127,7 @@ const TIPS = ['Line up three or more of a kind in a row or column.', 'A 2x2 squa
   'Every 10 stars opens a treasure chest.', 'Clear a region\'s last expedition to restore its habitat.'];
 let tipI = 0;
 U.tip = () => TIPS[tipI++ % TIPS.length];
+U.guideTip = () => U.say(U.tip(), 5800, 'point');
 
 // ---------- screens ----------
 U.showMap = () => {

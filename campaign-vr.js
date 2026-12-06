@@ -74,6 +74,30 @@ Q.initCampaignVR = async () => {
   const arStats = makePanel(2.07, 0.14, 1024, 72);
   const janiceLabel = makePanel(0.55, 0.14, 512, 128);
   const janiceGuide = new T.Group();
+  const tipPanel = makePanel(0.82, 0.25, 656, 200);
+  janiceGuide.add(tipPanel.mesh);
+  tipPanel.mesh.position.set(0, 0.93, 0.04);
+  let tipText;
+  function drawTip(text) {
+    if (text === tipText) return;
+    tipText = text;
+    if (!text) { draw(tipPanel, 'Ask Janice', 'Tap for a puzzle tip'); return; }
+    const { context: g, canvas, texture } = tipPanel;
+    draw(tipPanel, 'Dr. Janice Miller', ' ');
+    g.textAlign = 'left';
+    g.font = '30px sans-serif';
+    let line = '', y = 108;
+    for (const word of text.split(' ')) {
+      const next = line ? line + ' ' + word : word;
+      if (g.measureText(next).width > canvas.width - 48 && line) {
+        g.fillText(line, 24, y);
+        y += 34;
+        line = word;
+      } else line = next;
+    }
+    g.fillText(line, 24, y);
+    texture.needsUpdate = true;
+  }
   const profile = window.JaniceProfile.immersive(station, () => janiceModel);
   profile.mesh.position.set(0, 0.10, 0.44);
   const janiceLog = makePanel(0.40, 0.11, 480, 128);
@@ -110,7 +134,7 @@ Q.initCampaignVR = async () => {
     catch { returning = false; draw(home, '‹ Back to Home'); }
   };
 
-  const vrTargets = [home.mesh, board, janiceLabel.mesh, janiceLog.mesh];
+  const vrTargets = [home.mesh, board, janiceLabel.mesh, janiceLog.mesh, tipPanel.mesh];
   const guideTargets = [];
   const arTargets = [...vrTargets, ...arControls.map(control => control.mesh)];
   async function loadJanice() {
@@ -145,6 +169,7 @@ Q.initCampaignVR = async () => {
     if (hit.object === profile.mesh) { profile.select(hit.uv); return; }
     if (hit.object !== board) {
       if (Pop.open) return;
+      if (hit.object === tipPanel.mesh) { U.guideTip(); return; }
       if (hit.object === janiceLog.mesh) { byId('badge').click(); return; }
       if (hit.object === portrait || hit.object === janiceLabel.mesh || hit.object.userData.janiceGuide) {
         profile.show(!profile.open);
@@ -256,6 +281,8 @@ Q.initCampaignVR = async () => {
     home.mesh.position.set(0, -height / 2 - (isAR() ? 0.57 : 0.14), 0.01);
     janiceGuide.position.set(Math.max(0.79, board.scale.x / 2 + 0.33), -height * 0.20, 0.045);
     janiceLabel.mesh.position.set(0, -0.10, 0.02);
+    tipPanel.mesh.visible = !profile.open;
+    drawTip(U.guideCaption || '');
     if (isAR()) {
       arStats.mesh.position.set(0, height / 2 + 0.31, 0.01);
       const stats = `Pearls ${byId('sPearls').textContent}   ·   Stars ${byId('sStars').textContent}   ·   ${byId('sRank').textContent}`;
@@ -338,6 +365,8 @@ Q.initCampaignVR = async () => {
         if (ar) requested.addEventListener('selectstart', arSelect);
         requested.addEventListener('end', () => {
           profile.show(false);
+          window.JaniceGuide.stop();
+          U.hideBubble();
           hitSource?.cancel();
           hitSource = null;
           session = null;

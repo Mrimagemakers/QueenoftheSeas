@@ -34,6 +34,8 @@
 </style>
 <style>
   .janice-profile{width:min(31rem,calc(100% - 1.5rem));max-height:calc(100dvh - 2rem);overflow:auto;border:1px solid #c9a95b;border-radius:16px;padding:1rem 1.2rem;background:#092836;color:#fff2cf;font:16px system-ui,sans-serif}
+  #janBtn .janice-model-portrait{display:block;width:100%;height:100%;object-fit:contain}
+  #janBtn img[hidden]{display:none}
   .janice-profile::backdrop{background:#00131a88}
   .janice-profile h2,.janice-profile h3{color:#ffe0a0;margin:.5rem 0}
   .janice-profile p{margin:.25rem 0 .75rem;line-height:1.4}
@@ -93,16 +95,17 @@
 <script src="https://mindblown.ai/lib/three-0.185.1-es2020/three.min.js"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.185.1/build/three.module.js"}}</script>
 <script src="janice-model.js?v=1"></script>
-<script src="janice-profile.js?v=1"></script>
+<script src="janice-profile.js?v=2"></script>
+<script src="janice-guide.js?v=1"></script>
 <script>window.JaniceProfile.bind(document.getElementById('janice-profile'));</script>
 <script src="core.js?v=milestone-treasures-1"></script>
 <script src="scene.js?v=ar-campaign"></script>
-<script src="board.js?v=pattern-blasts"></script>
+<script src="board.js?v=janice-guide-1"></script>
 <script src="popups.js?v=twilight-reef"></script>
-<script src="ui.js?v=milestone-treasures-1"></script>
+<script src="ui.js?v=janice-guide-1"></script>
 <script src="challenge-rules.js?v=living-reef-8"></script>
 <script src="challenges.js?v=living-reef-8"></script>
-<script src="campaign-vr.js?v=janice-profile-1"></script>
+<script src="campaign-vr.js?v=janice-guide-1"></script>
 <script src="game.js?v=campaign-vr-1"></script>
 <script src="https://api.mindblown.ai/pod.js" data-game="ff0c4b0b-b93f-4f98-a57e-0036f8cb5b95" data-slug="queen-of-the-seas"></script>
 </body>

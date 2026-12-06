@@ -142,7 +142,7 @@ B.begin = (info) => {
   Snd.play('whoosh', { vol: 0.5, rate: 0.8 });
   B.startRun();
   Q.U.syncGoal(); Q.U.refreshBoosters();
-  Q.U.say(info.kind === 'collect' ? `Collect ${info.count} ${Q.PLURAL[info.ctype]} in ${info.moves} moves! Line up three or more.` : `Reach ${Q.fmt(info.target)} points in ${info.moves} moves! Line up three or more.`, 3800, 'point');
+  Q.U.say(info.kind === 'collect' ? `Collect ${info.count} ${Q.PLURAL[info.ctype]} in ${info.moves} moves! Line up three or more.` : `Reach ${Q.fmt(info.target)} points in ${info.moves} moves! Line up three or more.`, 6500, 'point');
 };
 B.randomType = () => { const palette = B.level?.palette || [0,1,2,3,4]; return palette[Q.rnd(palette.length)]; };
 B.fillFresh = () => {
@@ -689,7 +689,7 @@ B.shuffle = async () => {
 B.win = async () => {
   B.over = true;
   const L = B.level, left = B.moves, bonus = left * 150;
-  Q.U.janice('cheer'); Q.U.say('You did it! The sea is brighter already.', 2000);
+  Q.U.say('You did it! The sea is brighter already.', 4400, 'cheer');
   if (bonus) { await wait(300); B.addScore(bonus); S.floatText(0, S.wy(B.gy + B.cs * 4), `+${Q.fmt(bonus)} for ${left} moves left`, Math.round(B.cs * 0.5), '#ffe28a'); }
   Snd.play('win', { vary: 0 }); Snd.duck(2.5);
   let stars;

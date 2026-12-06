@@ -19,6 +19,7 @@ let audio;
 function listen() {
   if (!audio) audio = new Audio('https://v3b.fal.media/files/b/0ab55d96/Tq2lVRZJQM7yAJf3305T0_output.mp3');
   if (!audio.paused) { audio.pause(); audio.currentTime = 0; return Promise.resolve(false); }
+  window.JaniceGuide?.stop();
   return audio.play().then(() => true);
 }
 function stop() {
@@ -154,5 +155,5 @@ function immersive(target, getModel) {
   show(false);
   return { mesh, show, select, get open() { return open; } };
 }
-window.JaniceProfile = { bind, immersive, rotate };
+window.JaniceProfile = { bind, immersive, rotate, isSpeaking: () => !!audio && !audio.paused };
 })();
