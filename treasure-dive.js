@@ -4,7 +4,7 @@
 const T = window.THREE;
 const byId = id => document.getElementById(id);
 const status = byId('status'), count = byId('count'), replay = byId('replay');
-const vr = byId('vr'), ar = byId('ar'), mainScreen = byId('main-screen');
+const ar = byId('ar'), mainScreen = byId('main-screen');
 let renderer;
 try {
   renderer = new T.WebGLRenderer({ alpha: true, antialias: true });
@@ -201,15 +201,14 @@ renderer.setAnimationLoop((time, frame) => {
 const supports = async name => {
   try { return !!(await navigator.xr?.isSessionSupported(name)); } catch { return false; }
 };
-const [hasVR, hasAR] = await Promise.all([supports('immersive-vr'), supports('immersive-ar')]);
+const hasAR = await supports('immersive-ar');
 function buttons() {
-  vr.disabled = !hasVR || launchPending || !!session;
   ar.disabled = !hasAR || launchPending || !!session;
 }
 buttons();
-status.textContent = hasVR || hasAR
-  ? 'Choose an available immersive mode, or play on this screen.'
-  : 'Immersive AR and VR are unavailable in this browser. The on-screen dive is ready to play.';
+status.textContent = hasAR
+  ? 'Enter AR or play on this screen.'
+  : 'Immersive AR is unavailable in this browser. The on-screen dive is ready to play.';
 async function enter(name) {
   if (session || launchPending) return;
   launchPending = true;
@@ -247,6 +246,5 @@ async function enter(name) {
     buttons();
   }
 }
-vr.addEventListener('click', () => enter('immersive-vr'));
 ar.addEventListener('click', () => enter('immersive-ar'));
 })();

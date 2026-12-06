@@ -24,12 +24,11 @@ Q.layout = () => {
 };
 
 let last = performance.now();
-function frame(now) {
-  requestAnimationFrame(frame);
+function frame(now, xrFrame) {
   const dt = Math.min(50, now - last); last = now;
   Q.game.tick(dt); Q.ui.tick(dt);
   S.tick(dt); B.tick(now); Pop.tick(dt, now);
-  S.render();
+  if (!Q.renderCampaignVR?.(xrFrame)) S.render();
 }
 
 function bindInput(cv) {
@@ -78,7 +77,8 @@ async function boot() {
   let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(Q.layout, 80); });
   Q.layout();
   U.showMap();
-  requestAnimationFrame(frame);
+  S.renderer.setAnimationLoop(frame);
+  Q.initCampaignVR();
   setTimeout(() => $('boot')?.classList.add('gone'), 150);
   setTimeout(() => $('boot')?.remove(), 900);
   // compass icons need the face texture; redraw them once it is in

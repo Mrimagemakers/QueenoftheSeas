@@ -1,0 +1,181 @@
+/* Play the current expedition in an immersive reef using the campaign's live board. */
+(() => {
+'use strict';
+const Q = window.QOS, T = window.THREE;
+const { S, B, U, Pop, Snd } = Q;
+const button = document.getElementById('campaign-vr');
+const byId = id => document.getElementById(id);
+
+Q.initCampaignVR = async () => {
+  const xr = navigator.xr;
+  try {
+    if (!await xr?.isSessionSupported('immersive-vr')) return;
+  } catch { return; }
+
+  const renderer = S.renderer;
+  renderer.xr.enabled = true;
+  renderer.xr.setReferenceSpaceType('local');
+  renderer.xr.setFramebufferScaleFactor(0.8);
+  const room = new T.Scene();
+  const camera = new T.PerspectiveCamera(65, 1, 0.05, 35);
+  const reefTexture = new T.TextureLoader().load('assets/bg_coral_crown_bay.webp');
+  reefTexture.colorSpace = T.SRGBColorSpace;
+  const reef = new T.Mesh(new T.SphereGeometry(18, 32, 16),
+    new T.MeshBasicMaterial({ map: reefTexture, side: T.BackSide, color: 0x557580, toneMapped: false }));
+  room.add(reef);
+
+  const station = new T.Group();
+  room.add(station);
+  const target = new T.WebGLRenderTarget(1, 1);
+  const board = new T.Mesh(new T.PlaneGeometry(1, 1),
+    new T.MeshBasicMaterial({ map: target.texture, toneMapped: false }));
+  station.add(board);
+
+  const makePanel = (width, height, pixelsWide, pixelsHigh) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = pixelsWide; canvas.height = pixelsHigh;
+    const texture = new T.CanvasTexture(canvas);
+    texture.colorSpace = T.SRGBColorSpace;
+    const mesh = new T.Mesh(new T.PlaneGeometry(width, height),
+      new T.MeshBasicMaterial({ map: texture, toneMapped: false }));
+    station.add(mesh);
+    return { mesh, canvas, texture, context: canvas.getContext('2d') };
+  };
+  const hud = makePanel(2.25, 0.20, 1024, 96);
+  const home = makePanel(0.9, 0.22, 512, 128);
+  const draw = ({ canvas, context: g, texture }, title, subtitle) => {
+    const { width, height } = canvas;
+    g.fillStyle = '#102e3d'; g.fillRect(0, 0, width, height);
+    g.strokeStyle = '#d6b976'; g.lineWidth = 6; g.strokeRect(4, 4, width - 8, height - 8);
+    g.fillStyle = '#ffefc9'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = 'bold 42px sans-serif';
+    g.fillText(title, width / 2, subtitle ? height * 0.35 : height / 2, width - 36);
+    if (subtitle) {
+      g.font = '28px sans-serif';
+      g.fillText(subtitle, width / 2, height * 0.75, width - 36);
+    }
+    texture.needsUpdate = true;
+  };
+
+  const ray = new T.Raycaster();
+  const origin = new T.Vector3(), forward = new T.Vector3();
+  const rotation = new T.Quaternion();
+  let session, opening = false, placed = false, returning = false, mapPending = false;
+  let hudText = '';
+  const requestHome = async () => {
+    if (!session || returning) return;
+    returning = true;
+    draw(home, 'Returning home…');
+    try { await session.end(); }
+    catch { returning = false; draw(home, '‹ Back to Home'); }
+  };
+
+  for (let i = 0; i < 2; i++) {
+    const controller = renderer.xr.getController(i);
+    const beam = new T.Line(new T.BufferGeometry().setFromPoints([
+      new T.Vector3(0, 0, -0.08), new T.Vector3(0, 0, -2.6)
+    ]), new T.LineBasicMaterial({ color: 0x8ce7dd }));
+    beam.visible = false;
+    controller.add(beam);
+    room.add(controller);
+    controller.addEventListener('connected', e => { beam.visible = e.data.targetRayMode === 'tracked-pointer'; });
+    controller.addEventListener('disconnected', () => { beam.visible = false; });
+    controller.addEventListener('select', () => {
+      if (!placed || returning) return;
+      controller.getWorldPosition(origin);
+      controller.getWorldQuaternion(rotation);
+      ray.set(origin, forward.set(0, 0, -1).applyQuaternion(rotation));
+      const hit = ray.intersectObjects([home.mesh, board], false)[0];
+      if (!hit) return;
+      if (hit.object === home.mesh) { requestHome(); return; }
+      const x = hit.uv.x * S.W, y = (1 - hit.uv.y) * S.H;
+      if (Pop.open) Pop.pointerDown(x, y);
+      else { B.down(x, y); B.up(x, y); }
+    });
+  }
+
+  Q.renderCampaignVR = frame => {
+    if (!frame || !session) {
+      if (mapPending && (!B.busy || B.over)) {
+        mapPending = false;
+        Pop.close();
+        U.showMap();
+      }
+      return false;
+    }
+
+    if (!placed) {
+      const reference = renderer.xr.getReferenceSpace();
+      const pose = reference && frame.getViewerPose(reference);
+      if (!pose) return true;
+      const { position, orientation } = pose.transform;
+      forward.set(0, 0, -1).applyQuaternion(orientation);
+      forward.y = 0;
+      if (forward.lengthSq() < 0.001) forward.set(0, 0, -1);
+      forward.normalize();
+      station.position.set(position.x + forward.x * 2.3, position.y - 0.13, position.z + forward.z * 2.3);
+      station.rotation.y = Math.atan2(-forward.x, -forward.z);
+      station.updateMatrixWorld(true);
+      placed = true;
+    }
+
+    const aspect = S.W / S.H;
+    const height = Math.min(1.65, 2.65 / aspect);
+    board.scale.set(height * aspect, height, 1);
+    hud.mesh.position.set(0, height / 2 + 0.12, 0.01);
+    home.mesh.position.set(0, -height / 2 - 0.14, 0.01);
+    station.updateMatrixWorld(true);
+    const title = `Expedition ${B.level?.n ?? Q.P.unlocked}  ·  Moves ${byId('gMovesN').textContent}  ·  Score ${byId('gScoreN').textContent}`;
+    const goal = byId('gText').textContent;
+    if (hudText !== title + goal) {
+      draw(hud, title, goal);
+      hudText = title + goal;
+    }
+
+    const scale = Math.min(1, 1280 / Math.max(S.W, S.H));
+    const width = Math.max(1, Math.round(S.W * scale)), pixelsHigh = Math.max(1, Math.round(S.H * scale));
+    if (target.width !== width || target.height !== pixelsHigh) target.setSize(width, pixelsHigh);
+    const xrTarget = renderer.getRenderTarget();
+    renderer.xr.enabled = false;
+    try {
+      renderer.setRenderTarget(target);
+      renderer.render(S.scene, S.camera);
+    } finally {
+      renderer.setRenderTarget(xrTarget);
+      renderer.xr.enabled = true;
+    }
+    renderer.render(room, camera);
+    return true;
+  };
+
+  button.disabled = false;
+  button.title = 'Play the expedition in immersive VR';
+  if (location.hash === '#play-vr') button.focus();
+  button.addEventListener('click', async () => {
+    if (opening || session) return;
+    opening = true; button.disabled = true; Snd.unlock();
+    let requested;
+    try {
+      requested = await xr.requestSession('immersive-vr');
+      session = requested; placed = false; returning = false;
+      draw(home, '‹ Back to Home');
+      requested.addEventListener('end', () => {
+        session = null;
+        if (returning) mapPending = true;
+      }, { once: true });
+      await renderer.xr.setSession(requested);
+      if (session !== requested) return;
+      if (U.screen === 'map') {
+        if (Pop.open) Pop.close();
+        U.startLevel(Math.min(Q.P.unlocked, Q.LEVELS));
+      }
+    } catch {
+      if (requested && session === requested) await requested.end().catch(() => {});
+      session = null;
+      U.say('Could not start immersive VR. Try the VR button again.', 3200);
+    } finally {
+      opening = false; button.disabled = false;
+    }
+  });
+};
+})();
