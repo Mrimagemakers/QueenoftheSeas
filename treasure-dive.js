@@ -86,13 +86,21 @@ function panel(y, width, height, action) {
   };
 }
 const heading = panel(0.69, 1.9, 0.30);
-const exit = panel(-0.89, 1.22, 0.24, () => {
-  session?.end().catch(() => {});
+const exit = panel(0.62, 1.45, 0.30, async () => {
+  if (!session || returningHome) return;
+  returningHome = true;
+  exit.write('Returning home…');
+  try {
+    await session.end();
+  } catch {
+    returningHome = false;
+    exit.write('‹ Back to Home');
+  }
 });
-exit.write('Return to main screen');
+exit.write('‹ Back to Home');
 exit.mesh.visible = false;
 
-let session = null, placed = true, launchPending = false, collected = 0;
+let session = null, placed = true, launchPending = false, returningHome = false, collected = 0;
 const ray = new T.Raycaster(), origin = new T.Vector3(), direction = new T.Vector3();
 const forward = new T.Vector3(), rotation = new T.Quaternion();
 const pointer = new T.Vector2();
@@ -154,6 +162,7 @@ function preview() {
   reef.visible = true;
   backdrop.visible = true;
   exit.mesh.visible = false;
+  heading.mesh.position.y = 0.69;
   placed = true;
 }
 function resize() {
@@ -213,13 +222,18 @@ async function enter(name) {
     requested.addEventListener('end', () => {
       session = null;
       if (returnOnEnd) {
-        renderer.setAnimationLoop(null);
-        location.replace(mainScreen.href);
+        queueMicrotask(() => {
+          renderer.setAnimationLoop(null);
+          location.replace(mainScreen.href);
+        });
       }
     }, { once: true });
     placed = false;
     reef.visible = false;
     backdrop.visible = name === 'immersive-vr';
+    returningHome = false;
+    exit.write('‹ Back to Home');
+    heading.mesh.position.y = 0.98;
     exit.mesh.visible = true;
     await renderer.xr.setSession(requested);
   } catch {
