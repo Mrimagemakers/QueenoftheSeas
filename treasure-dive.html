@@ -9,6 +9,16 @@
 *{box-sizing:border-box}body{margin:0;background:#042633;color:#f7f0da;font:16px system-ui,sans-serif}canvas{display:block;width:100%;height:100dvh;touch-action:none}section{z-index:1;position:absolute;top:0;left:0;max-width:min(440px,100%);padding:1rem 1.25rem;background:#062a37ee;border:1px solid #9a793e;border-radius:0 0 18px 0}h1{font:700 1.6rem Georgia;color:#ffda83;margin:.55rem 0}p{margin:.5rem 0}a{color:#9ee9e7}button{padding:.65rem .85rem;border-radius:8px;border:1px solid #e2bf67;background:#f6d985;color:#17282d;font:700 1rem system-ui;margin:.35rem .25rem .15rem 0;cursor:pointer}button:disabled{opacity:.55;cursor:default}button:focus-visible,a:focus-visible{outline:3px solid white;outline-offset:3px}#main-screen{display:inline-flex;align-items:center;min-height:44px;padding:.5rem .85rem;border:1px solid #e2bf67;border-radius:8px;background:#f6d985;color:#17282d;font-weight:800;text-decoration:none}#status{font-size:.9rem;color:#bde7e9}
 @media(max-width:580px){section{padding:.48rem .62rem;font-size:.85rem}h1{font-size:1.25rem}button{padding:.40rem .50rem;font-size:.85rem}#status{font-size:.76rem}}
 </style>
+<style>
+  .janice-profile{width:min(31rem,calc(100% - 1.5rem));max-height:calc(100dvh - 2rem);overflow:auto;border:1px solid #c9a95b;border-radius:16px;padding:1rem 1.2rem;background:#092836;color:#fff2cf;font:16px system-ui,sans-serif}
+  .janice-profile::backdrop{background:#00131a88}
+  .janice-profile h2,.janice-profile h3{color:#ffe0a0;margin:.5rem 0}
+  .janice-profile p{margin:.25rem 0 .75rem;line-height:1.4}
+  .janice-profile a{color:#a4eeec}
+  .janice-profile-actions{display:flex;flex-wrap:wrap;gap:.4rem;margin:.8rem 0}
+  .janice-profile button,.janice-profile-trigger{padding:.35rem .58rem;border:1px solid #d5b663;border-radius:6px;background:#153d4e;color:#ffe8b0;cursor:pointer}
+  .janice-profile button:disabled{opacity:.55;cursor:default}
+</style>
 <section aria-label="Treasure dive controls">
 <a id="main-screen" href="./">‹ Back to Home</a>
 <h1>Treasure Dive</h1>
@@ -18,12 +28,16 @@
 <button id="vr" disabled>Enter Dive VR</button>
 <button id="ar" disabled>Enter AR</button>
 <button id="replay">Restart dive</button>
+<button id="janice-profile" type="button">Meet Janice</button>
+<button id="janice-left" type="button" aria-label="Rotate Janice left" disabled>↶</button>
+<button id="janice-right" type="button" aria-label="Rotate Janice right" disabled>↷</button>
 <p id="count">Loading mission…</p>
 <p id="status" role="status">Checking for AR and VR support…</p>
 </section>
 <script src="https://mindblown.ai/lib/three-0.185.1-es2020/three.min.js"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.185.1/build/three.module.js"}}</script>
 <script src="janice-model.js?v=1"></script>
+<script src="janice-profile.js?v=1"></script>
 <script src="dive-rules.js?v=abyssal-mission-1"></script>
-<script src="treasure-dive.js?v=janice-3d-1"></script>
+<script src="treasure-dive.js?v=janice-profile-1"></script>
 </html>

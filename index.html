@@ -32,6 +32,16 @@
   .onmap .publisher-links{display:flex}
   .publisher-links a{color:#ffe5a5;text-decoration:underline;text-underline-offset:.2em}
 </style>
+<style>
+  .janice-profile{width:min(31rem,calc(100% - 1.5rem));max-height:calc(100dvh - 2rem);overflow:auto;border:1px solid #c9a95b;border-radius:16px;padding:1rem 1.2rem;background:#092836;color:#fff2cf;font:16px system-ui,sans-serif}
+  .janice-profile::backdrop{background:#00131a88}
+  .janice-profile h2,.janice-profile h3{color:#ffe0a0;margin:.5rem 0}
+  .janice-profile p{margin:.25rem 0 .75rem;line-height:1.4}
+  .janice-profile a{color:#a4eeec}
+  .janice-profile-actions{display:flex;flex-wrap:wrap;gap:.4rem;margin:.8rem 0}
+  .janice-profile button,.janice-profile-trigger{padding:.35rem .58rem;border:1px solid #d5b663;border-radius:6px;background:#153d4e;color:#ffe8b0;cursor:pointer}
+  .janice-profile button:disabled{opacity:.55;cursor:default}
+</style>
 </head>
 <body>
 <canvas id="gl" aria-label="Puzzle board"></canvas>
@@ -61,7 +71,8 @@
     </div>
     <button id="btVoyage" class="voyage-nav"><img class="nav-thumb" src="assets/arcade/ocean-tools.webp" alt=""><strong>Ocean Treasures</strong><span>Chests · Cards · Seven Seas Escape</span></button>
     <button id="btChallenges" class="voyage-nav challenge-nav"><img class="nav-thumb" src="assets/arcade/reef-blocks.webp" alt=""><strong>Ocean Arcade</strong><span>Reef Blocks · Memory Dive · Pearl Sprint</span></button>
-    <nav class="publisher-links" aria-label="Book and publisher">
+    <nav class="publisher-links" aria-label="Game guide, book and publisher">
+      <button class="janice-profile-trigger" id="janice-profile" type="button">Meet Dr. Janice Miller</button>
       <a href="https://www.amazon.com/dp/B0CJ4KN1B2/" target="_blank" rel="noopener noreferrer">Underwater Adventure: A Deep Sea Coloring Odyssey</a>
       <a href="https://pengamepublishing.com/" target="_blank" rel="noopener noreferrer">PenGame Publishing</a>
     </nav>
@@ -82,6 +93,8 @@
 <script src="https://mindblown.ai/lib/three-0.185.1-es2020/three.min.js"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.185.1/build/three.module.js"}}</script>
 <script src="janice-model.js?v=1"></script>
+<script src="janice-profile.js?v=1"></script>
+<script>window.JaniceProfile.bind(document.getElementById('janice-profile'));</script>
 <script src="core.js?v=milestone-treasures-1"></script>
 <script src="scene.js?v=ar-campaign"></script>
 <script src="board.js?v=pattern-blasts"></script>
@@ -89,7 +102,7 @@
 <script src="ui.js?v=milestone-treasures-1"></script>
 <script src="challenge-rules.js?v=living-reef-8"></script>
 <script src="challenges.js?v=living-reef-8"></script>
-<script src="campaign-vr.js?v=janice-3d-1"></script>
+<script src="campaign-vr.js?v=janice-profile-1"></script>
 <script src="game.js?v=campaign-vr-1"></script>
 <script src="https://api.mindblown.ai/pod.js" data-game="ff0c4b0b-b93f-4f98-a57e-0036f8cb5b95" data-slug="queen-of-the-seas"></script>
 </body>

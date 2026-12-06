@@ -27,10 +27,24 @@ scene.add(key);
 const reef = new T.Group(), ocean = new T.Group();
 scene.add(reef);
 reef.add(ocean);
+let janice;
+const guideTargets = [];
+const bioButton = byId('janice-profile');
+const dialog = window.JaniceProfile.bind(bioButton);
+const xrProfile = window.JaniceProfile.immersive(reef, () => janice);
+xrProfile.mesh.position.set(0, 0.06, 0.67);
+const turnLeft = byId('janice-left'), turnRight = byId('janice-right');
+turnLeft.onclick = () => window.JaniceProfile.rotate(janice, 1);
+turnRight.onclick = () => window.JaniceProfile.rotate(janice, -1);
 void window.loadJaniceModel(1.52).then(guide => {
+  janice = guide;
   guide.position.set(1.55, -1.24, -1.02);
   guide.rotation.y = -0.16;
   reef.add(guide);
+  turnLeft.disabled = turnRight.disabled = false;
+  guide.traverse(node => {
+    if (node.isMesh) { node.userData.action = 'guide'; guideTargets.push(node); }
+  });
 }).catch(error => console.warn('Janice 3D guide unavailable', error));
 const fog = new T.FogExp2(0x041d31, 0.105);
 const picture = new T.TextureLoader().load('assets/bg_midnight_trench.webp');
@@ -126,6 +140,9 @@ function panel(x, y, z, width, height, action) {
 }
 const heading = panel(0, 0.93, 0.02, 2.54, 0.49);
 const advance = panel(0, -0.8, 0.26, 1.19, 0.29, 'next');
+const bio = panel(1.38, 0.46, 0.07, 0.60, 0.22, 'guide');
+bio.write('Meet Janice');
+bio.node.visible = false;
 const exit = panel(1.06, -0.8, 0.18, 0.67, 0.26, 'exit');
 exit.write('Home');
 exit.node.visible = false;
@@ -225,15 +242,22 @@ replay.addEventListener('click', reset);
 const ray = new T.Raycaster(), origin = new T.Vector3(), direction = new T.Vector3();
 const forward = new T.Vector3(), rotation = new T.Quaternion(), pointer = new T.Vector2();
 function aim() {
-  return ray.intersectObjects([
-    ...targets, ...seals, pearl, advance.node, exit.node
-  ].filter(node => node.visible).concat(patrol.visible ? segments : []), false)[0];
+  const candidates = xrProfile.open ? [xrProfile.mesh, exit.node, ...guideTargets] :
+    [...targets, ...seals, pearl, advance.node, exit.node, bio.node].filter(node => node.visible)
+      .concat(guideTargets, patrol.visible ? segments : []);
+  return ray.intersectObjects(candidates, false)[0];
 }
 function select() {
   if (!placed || returningHome) return;
-  const hit = aim()?.object;
+  const hit = aim();
   if (!hit) return;
-  const { action, index } = hit.userData;
+  if (hit.object === xrProfile.mesh) { xrProfile.select(hit.uv); return; }
+  const { action, index } = hit.object.userData;
+  if (action === 'guide') {
+    if (session) xrProfile.show(!xrProfile.open);
+    else bioButton.click();
+    return;
+  }
   if (action === 'exit') {
     if (!session) return;
     returningHome = true;
@@ -300,6 +324,8 @@ function preview() {
   reef.visible = true;
   environment(false);
   exit.node.visible = false;
+  bio.node.visible = false;
+  xrProfile.show(false);
   placed = true;
 }
 function resize() {
@@ -328,7 +354,7 @@ renderer.setAnimationLoop((time, frame) => {
     }
   }
   const running = placed && (session ? session.visibilityState === 'visible' : !document.hidden);
-  if (running && lastFrame !== null) R.tick(dive, Math.min(0.25, Math.max(0, (time - lastFrame) / 1000)));
+  if (running && !xrProfile.open && !dialog.open && lastFrame !== null) R.tick(dive, Math.min(0.25, Math.max(0, (time - lastFrame) / 1000)));
   lastFrame = running ? time : null;
   const positions = targetPositions[dive.site];
   targets.forEach((node, i) => {
@@ -399,6 +425,7 @@ async function enter(name) {
     reef.visible = false;
     environment(name === 'immersive-ar');
     exit.node.visible = true;
+    bio.node.visible = true;
     await renderer.xr.setSession(requested);
   } catch {
     if (requested) await requested.end().catch(() => {});

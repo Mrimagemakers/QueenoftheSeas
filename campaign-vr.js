@@ -74,6 +74,11 @@ Q.initCampaignVR = async () => {
   const arStats = makePanel(2.07, 0.14, 1024, 72);
   const janiceLabel = makePanel(0.55, 0.14, 512, 128);
   const janiceGuide = new T.Group();
+  const profile = window.JaniceProfile.immersive(station, () => janiceModel);
+  profile.mesh.position.set(0, 0.10, 0.44);
+  const janiceLog = makePanel(0.40, 0.11, 480, 128);
+  janiceLog.mesh.position.set(0, -0.24, 0.025);
+  draw(janiceLog, 'Expedition log');
   const portraitTexture = new T.Texture();
   portraitTexture.colorSpace = T.SRGBColorSpace;
   const portrait = new T.Mesh(new T.PlaneGeometry(0.55, 0.55),
@@ -86,9 +91,9 @@ Q.initCampaignVR = async () => {
     portrait.visible = !janiceModel;
   });
   let janiceModel, janiceLoading;
-  janiceGuide.add(portrait, janiceLabel.mesh);
+  janiceGuide.add(portrait, janiceLabel.mesh, janiceLog.mesh);
   station.add(janiceGuide);
-  draw(janiceLabel, 'Dr. Janice Miller', 'Expedition log');
+  draw(janiceLabel, 'Dr. Janice Miller', 'Biography & objectives');
   const ray = new T.Raycaster();
   const origin = new T.Vector3(), forward = new T.Vector3();
   const rotation = new T.Quaternion();
@@ -105,8 +110,9 @@ Q.initCampaignVR = async () => {
     catch { returning = false; draw(home, '‹ Back to Home'); }
   };
 
-  const vrTargets = [home.mesh, board];
-  const arTargets = [...vrTargets, portrait, janiceLabel.mesh, ...arControls.map(control => control.mesh)];
+  const vrTargets = [home.mesh, board, janiceLabel.mesh, janiceLog.mesh];
+  const guideTargets = [];
+  const arTargets = [...vrTargets, ...arControls.map(control => control.mesh)];
   async function loadJanice() {
     if (janiceModel || janiceLoading) return;
     janiceLoading = true;
@@ -116,11 +122,10 @@ Q.initCampaignVR = async () => {
       janiceModel.position.set(0, -0.005, 0.025);
       janiceGuide.add(model);
       portrait.visible = false;
-      arTargets.splice(arTargets.indexOf(portrait), 1);
       model.traverse(node => {
         if (node.isMesh) {
           node.userData.janiceGuide = true;
-          arTargets.push(node);
+          guideTargets.push(node);
         }
       });
     } catch (error) {
@@ -129,15 +134,22 @@ Q.initCampaignVR = async () => {
   }
   function hitTest() {
     intersections.length = 0;
-    ray.intersectObjects(isAR() ? arTargets : vrTargets, false, intersections);
+    const candidates = profile.open ? [profile.mesh, home.mesh, ...guideTargets] :
+      [...(isAR() ? arTargets : vrTargets), ...guideTargets, ...(portrait.visible ? [portrait] : [])];
+    ray.intersectObjects(candidates, false, intersections);
     return intersections[0];
   }
   function selectHit(hit) {
     if (!hit) return;
     if (hit.object === home.mesh) { requestHome(); return; }
+    if (hit.object === profile.mesh) { profile.select(hit.uv); return; }
     if (hit.object !== board) {
       if (Pop.open) return;
-      if ((hit.object === portrait && portrait.visible) || hit.object === janiceLabel.mesh || hit.object.userData.janiceGuide) { byId('badge').click(); return; }
+      if (hit.object === janiceLog.mesh) { byId('badge').click(); return; }
+      if (hit.object === portrait || hit.object === janiceLabel.mesh || hit.object.userData.janiceGuide) {
+        profile.show(!profile.open);
+        return;
+      }
       const control = arControls.find(item => item.mesh === hit.object);
       if (control?.id) byId(control.id).click();
       else if (control) { placeOnSurface = hasSurface; placed = false; }
@@ -242,9 +254,9 @@ Q.initCampaignVR = async () => {
     board.scale.set(height * aspect, height, 1);
     hud.mesh.position.set(0, height / 2 + 0.12, 0.01);
     home.mesh.position.set(0, -height / 2 - (isAR() ? 0.57 : 0.14), 0.01);
+    janiceGuide.position.set(Math.max(0.79, board.scale.x / 2 + 0.33), -height * 0.20, 0.045);
+    janiceLabel.mesh.position.set(0, -0.10, 0.02);
     if (isAR()) {
-      janiceGuide.position.set(Math.max(0.79, board.scale.x / 2 + 0.33), -height * 0.20, 0.045);
-      janiceLabel.mesh.position.set(0, -0.10, 0.02);
       arStats.mesh.position.set(0, height / 2 + 0.31, 0.01);
       const stats = `Pearls ${byId('sPearls').textContent}   ·   Stars ${byId('sStars').textContent}   ·   ${byId('sRank').textContent}`;
       if (stats !== statsText) { draw(arStats, stats); statsText = stats; }
@@ -319,12 +331,13 @@ Q.initCampaignVR = async () => {
         hasSurface = false; placeOnSurface = false;
         reef.visible = !ar;
         arStats.mesh.visible = ar;
-        janiceGuide.visible = ar;
-        if (ar) void loadJanice();
+        profile.show(false);
+        void loadJanice();
         arControls.forEach(control => { control.mesh.visible = ar; });
         draw(home, '‹ Back to Home');
         if (ar) requested.addEventListener('selectstart', arSelect);
         requested.addEventListener('end', () => {
+          profile.show(false);
           hitSource?.cancel();
           hitSource = null;
           session = null;
