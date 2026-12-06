@@ -26,6 +26,10 @@ Q.initCampaignVR = async () => {
   const reef = new T.Mesh(new T.SphereGeometry(18, 32, 16),
     new T.MeshBasicMaterial({ map: reefTexture, side: T.BackSide, color: 0x557580, toneMapped: false }));
   room.add(reef);
+  room.add(new T.HemisphereLight(0xd8f5ff, 0x4e5a69, 2.2));
+  const janiceLight = new T.DirectionalLight(0xffebd2, 2.0);
+  janiceLight.position.set(1.5, 4, 3);
+  room.add(janiceLight);
 
   const station = new T.Group();
   room.add(station);
@@ -79,8 +83,9 @@ Q.initCampaignVR = async () => {
   new T.ImageLoader().load('assets/janice_portrait.webp', image => {
     portraitTexture.image = image;
     portraitTexture.needsUpdate = true;
-    portrait.visible = true;
+    portrait.visible = !janiceModel;
   });
+  let janiceModel, janiceLoading;
   janiceGuide.add(portrait, janiceLabel.mesh);
   station.add(janiceGuide);
   draw(janiceLabel, 'Dr. Janice Miller', 'Expedition log');
@@ -102,6 +107,26 @@ Q.initCampaignVR = async () => {
 
   const vrTargets = [home.mesh, board];
   const arTargets = [...vrTargets, portrait, janiceLabel.mesh, ...arControls.map(control => control.mesh)];
+  async function loadJanice() {
+    if (janiceModel || janiceLoading) return;
+    janiceLoading = true;
+    try {
+      const model = await window.loadJaniceModel(0.79);
+      janiceModel = model;
+      janiceModel.position.set(0, -0.005, 0.025);
+      janiceGuide.add(model);
+      portrait.visible = false;
+      arTargets.splice(arTargets.indexOf(portrait), 1);
+      model.traverse(node => {
+        if (node.isMesh) {
+          node.userData.janiceGuide = true;
+          arTargets.push(node);
+        }
+      });
+    } catch (error) {
+      console.warn('Janice 3D model unavailable', error);
+    } finally { janiceLoading = false; }
+  }
   function hitTest() {
     intersections.length = 0;
     ray.intersectObjects(isAR() ? arTargets : vrTargets, false, intersections);
@@ -112,7 +137,7 @@ Q.initCampaignVR = async () => {
     if (hit.object === home.mesh) { requestHome(); return; }
     if (hit.object !== board) {
       if (Pop.open) return;
-      if ((hit.object === portrait && portrait.visible) || hit.object === janiceLabel.mesh) { byId('badge').click(); return; }
+      if ((hit.object === portrait && portrait.visible) || hit.object === janiceLabel.mesh || hit.object.userData.janiceGuide) { byId('badge').click(); return; }
       const control = arControls.find(item => item.mesh === hit.object);
       if (control?.id) byId(control.id).click();
       else if (control) { placeOnSurface = hasSurface; placed = false; }
@@ -295,6 +320,7 @@ Q.initCampaignVR = async () => {
         reef.visible = !ar;
         arStats.mesh.visible = ar;
         janiceGuide.visible = ar;
+        if (ar) void loadJanice();
         arControls.forEach(control => { control.mesh.visible = ar; });
         draw(home, '‹ Back to Home');
         if (ar) requested.addEventListener('selectstart', arSelect);

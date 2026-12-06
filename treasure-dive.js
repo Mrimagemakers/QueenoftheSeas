@@ -27,6 +27,11 @@ scene.add(key);
 const reef = new T.Group(), ocean = new T.Group();
 scene.add(reef);
 reef.add(ocean);
+void window.loadJaniceModel(1.52).then(guide => {
+  guide.position.set(1.55, -1.24, -1.02);
+  guide.rotation.y = -0.16;
+  reef.add(guide);
+}).catch(error => console.warn('Janice 3D guide unavailable', error));
 const fog = new T.FogExp2(0x041d31, 0.105);
 const picture = new T.TextureLoader().load('assets/bg_midnight_trench.webp');
 picture.colorSpace = T.SRGBColorSpace;
