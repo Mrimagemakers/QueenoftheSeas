@@ -310,12 +310,26 @@ U.showHowto = () => Pop.show(() => ({ width: 470, outside: true, items: [
   { k: 'title', text: 'How to play', size: 28 },
   T(RULES, { size: 14 }),
   sp(6),
-  Q.props.pieces([[2, 'h'], [1, 'w'], [3, 'q'], [0, 'b']], { h: 66, size: 25, captions: ['Tide|4 in a row', 'Depth Bomb|L or T', 'Turtle Torpedo|2x2 square', 'Amulet|5 in a row'] }),
-  T('A Tide sweeps its row or column. A Depth Bomb blasts a 3x3 area. Tap a weapon to fire it using one move, or swap it with a neighbour. A Turtle Torpedo targets three pieces. The Queen\'s Amulet clears every piece of one kind. Swap adjacent weapons to combine them: Bomb + Bomb blasts 7x7; Turtle + Turtle targets 9 pieces; Turtle + Rocket or Bomb launches 3 guided attacks; Rocket + Bomb clears 3 rows and 3 columns; two Amulets clear the board.', { size: 13, color: '#5a4020' }),
+  Q.props.pieces([[2, 'h'], [1, 'w'], [3, 'q'], [0, 'b']], { h: 66, size: 25, captions: ['Tidal Rocket|4 in a row', 'Depth Bomb|L or T', 'Turtle Torpedo|2x2 square', 'Amulet|5 in a row'] }),
+  T('Tap a weapon to fire it for one move. Swipe one weapon onto an adjacent weapon to combine them. Swap the Queen’s Amulet with an ordinary gem to clear its type.', { size: 13, color: '#5a4020' }),
   sp(4),
   T('Tap the Trident or the Amulet on the shelf to use a booster. Win expeditions for stars and pearls; every 10 stars opens a treasure chest.', { size: 13, color: '#5a4020' }),
   sp(12),
-  btns([{ label: 'Got it', fn: () => Pop.close() }])
+  btns([{ label: 'Weapon combos', fn: () => U.showWeaponCombos(0) }, { label: 'Got it', fn: () => Pop.close() }], true)
+] }));
+
+U.showWeaponCombos = (page) => Pop.show(() => ({ width: 470, outside: true, items: [
+  { k: 'title', text: 'Weapon combos' },
+  ...Object.entries(Q.WEAPON_COMBOS).slice(page * 5, page * 5 + 5).flatMap(([pair, [name, effect]]) => [
+    Q.props.pieces([...pair].map((weapon, i) => [i + 1, weapon]), { h: 46, size: 21 }),
+    T(name, { size: 15, weight: 900 }),
+    T(effect, { size: 13, color: '#5a4020' })
+  ]),
+  sp(10),
+  btns([{ label: 'Field guide', fn: U.showHowto }, {
+    label: page ? 'Previous combos' : 'More combos',
+    fn: () => U.showWeaponCombos(1 - page)
+  }], true)
 ] }));
 
 U.showWin = (d) => {

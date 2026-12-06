@@ -12,6 +12,21 @@ const B = Q.B = {
   lastInput: Date.now()
 };
 
+const COLORS = { h: 0x45cfff, v: 0x45cfff, w: 0xffa45e, q: 0x75f7c7, b: 0xffd56b };
+const COMBOS = Q.WEAPON_COMBOS = {
+  hh: ['Crossfire Rockets', 'Sweep a row and a column.', 'h'],
+  hw: ['Tidal Bombstorm', 'Sweep three rows and three columns.', 'w'],
+  hq: ['Guided Tidal Strike', 'Launch rockets across three target rows.', 'h'],
+  ww: ['Mega Depth Charge', 'Blast a 7×7 area.', 'w'],
+  qw: ['Homing Depth Charges', 'Blast a 3×3 area around each of three targets.', 'w'],
+  qq: ['Torpedo Swarm', 'Seek up to nine targets.', 'q'],
+  bh: ['Royal Rocket Arsenal', 'Convert matching gems into rockets and fire them.', 'h'],
+  bw: ['Royal Bomb Arsenal', 'Convert matching gems into bombs and fire them.', 'w'],
+  bq: ['Royal Torpedo Arsenal', 'Convert matching gems into torpedoes and fire them.', 'q'],
+  bb: ['Royal Tidal Wave', 'Clear the whole board.', 'b']
+};
+const comboKey = (a, b) => [a, b].map(k => k === 'v' ? 'h' : k).sort().join('');
+
 B.init = () => {
   B.group = new TH.Group(); B.group.visible = false; S.scene.add(B.group);
   B.pieces = new TH.Group(); B.group.add(B.pieces);
@@ -108,6 +123,7 @@ B.begin = (info) => {
   B.moves = B.movesMax = info.moves; B.score = 0; B.collected = 0;
   B.over = false; B.busy = false; B.running = false; B.paused = false; B.armed = null; B.sel = null; B.selGlow.visible = false;
   B.panelSig = null;
+  B.comboHintSeen = false;
   if (B.rect) B.layout(B.rect);
   B.pieces.clear(); B.fillFresh();
   if (Q.preBoost && Q.P.boost[Q.preBoost] > 0) {
@@ -205,9 +221,23 @@ B.deselect = () => {
 B.hintTick = () => {
   if (!B.canPlay() || B.sel || B.armed || B.hinting) return;
   if (Date.now() - B.lastInput < (Q.T.hint_seconds ?? 6) * 1000) return;
-  const m = B.findMove(); if (!m) return;
+  const pair = !B.comboHintSeen && B.findWeaponPair();
+  const m = pair || B.findMove(); if (!m) return;
+  if (pair) {
+    B.comboHintSeen = true;
+    const [name, effect] = COMBOS[comboKey(B.grid[m.a.r][m.a.c].sp, B.grid[m.b.r][m.b.c].sp)];
+    Q.U.say('Swipe between these weapons for ' + name + '. ' + effect, 3500);
+  }
   B.hinting = [m.a, m.b].map(p => B.grid[p.r][p.c].node); B.hintT0 = S.time;
-  setTimeout(() => { B.stopHint(); B.lastInput = Date.now() - (Q.T.hint_seconds ?? 6) * 500; }, 1400);
+  setTimeout(() => { B.stopHint(); B.lastInput = Date.now() - (Q.T.hint_seconds ?? 6) * 500; }, pair ? 2500 : 1400);
+};
+B.findWeaponPair = () => {
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    if (!B.grid[r]?.[c]?.sp) continue;
+    if (B.grid[r][c + 1]?.sp) return { a: { r, c }, b: { r, c: c + 1 } };
+    if (B.grid[r + 1]?.[c]?.sp) return { a: { r, c }, b: { r: r + 1, c } };
+  }
+  return null;
 };
 B.stopHint = () => { if (!B.hinting) return; for (const n of B.hinting) n.userData.body.rotation.z = 0; B.hinting = null; };
 
@@ -368,12 +398,10 @@ B.clearCells = async (clear, cascade = 1, spawns = []) => {
     } else if (a.cell.sp === 'w') {
       Snd.play('thump', { rate: 1.25, vol: 0.9 }); Snd.duck(0.4);
       S.ring(x, y, 100, cs * 3.4, 0x7ff6ff, 480); S.ring(x, y, 100, cs * 2.4, 0xffffff, 380); S.glow(x, y, 90, cs * 4, 0x5ff0ff, 500);
-      B.shake(120, cs * 0.06);
     } else if (a.cell.sp === 'b') {
       Snd.play('thump', { vol: 1 }); Snd.duck(0.7);
       S.ring(x, y, 100, cs * 6, 0x9ff8ff, 600); S.glow(x, y, 90, cs * 6, 0x5ff0ff, 650);
       for (const q of a.area) S.jet(x, y, B.X(q.c), B.Y(q.r, q.c), cs * 0.25, 360);
-      B.shake(180, cs * 0.09);
     } else if (a.cell.sp === 'q') {
       Snd.play('whoosh', { vol: 0.7, rate: 0.8 }); B.turtleSwim(a.p, a.area.slice(1));
     }
@@ -411,14 +439,14 @@ B.clearCells = async (clear, cascade = 1, spawns = []) => {
     cell.sp = o.sp; cell.t = o.t; cell.fresh = true;
     const nd = B.reskin(cell); const base = nd.userData.base; nd.scale.setScalar(0.001);
     // Each weapon gets its own readable ocean-color signature at creation.
-    const weaponColor = { h: 0x45cfff, v: 0x45cfff, w: 0xffa45e, q: 0x75f7c7, b: 0xffd56b }[o.sp] || 0xfff1b8;
+    const weaponColor = COLORS[o.sp];
     S.ring(nd.position.x, nd.position.y, 100, B.cs * 1.8, weaponColor, 380);
     S.ring(nd.position.x, nd.position.y, 85, B.cs * 2.7, weaponColor, 520);
     S.glow(nd.position.x, nd.position.y, 80, B.cs * 2.4, weaponColor, 420);
     S.bubbleBurst(nd.position.x, nd.position.y, 90, B.cs * 1.5, 4);
     const name = {w: 'Depth Bomb', q: 'Turtle Torpedo', b: 'Queen’s Amulet', h: 'Tidal Rocket', v: 'Tidal Rocket'}[o.sp];
     S.floatText(nd.position.x, nd.position.y + B.cs * 0.6, name + '!', Math.round(B.cs * 0.42), '#fff0ad');
-    Q.U.say(name + ' ready! Tap to fire, or swap with another weapon for a combo.', 2800, 'cheer');
+    Q.U.say(name + ' ready! Tap to fire, or swipe onto another weapon to combine them.', 2800, 'cheer');
     Snd.play('crunch', { rate: 1.3 });
     Q.game.add(320, (e) => nd.scale.setScalar(base * Math.max(0.001, e)), { ease: E.outBackBig });
   }
@@ -440,10 +468,6 @@ B.commonType = () => {
   if (L.kind === 'collect' && n[L.ctype] > 0) return L.ctype;
   return n.indexOf(Math.max(...n));
 };
-B.shake = (ms, amp) => {
-  const cam = S.camera;
-  Q.game.add(ms, (e) => { const a = amp * (1 - e); cam.position.x = (Math.random() - 0.5) * a; cam.position.y = (Math.random() - 0.5) * a; }).then(() => { cam.position.x = 0; cam.position.y = 0; });
-};
 B.tideFly = (p, dir) => {
   const cs = B.cs, x = B.X(p.c), y = B.Y(p.r, p.c);
   const left = B.X(0) - cs, right = B.X(N - 1) + cs, top = B.Y(0, p.c) + cs, bot = B.Y(N - 1, p.c) - cs;
@@ -457,7 +481,7 @@ B.tideFly = (p, dir) => {
     Q.game.to(tr.position, { x: tx, y: ty }, 300, { ease: E.inQuad }).then(() => S.fxRoot.remove(tr));
   }
 };
-B.turtleSwim = (from, targets) => {
+B.turtleSwim = (from, targets, onImpact) => {
   const cs = B.cs; const t = S.makePiece(0, 'q', false); t.userData.body.children[0].visible = false; t.userData.body.children[2].visible = false;
   t.scale.setScalar(cs * 0.6); t.position.set(B.X(from.c), B.Y(from.r, from.c), 140); S.fxRoot.add(t);
   let chain = Promise.resolve(); let px = t.position.x, py = t.position.y;
@@ -466,20 +490,21 @@ B.turtleSwim = (from, targets) => {
     chain = chain.then(() => Q.game.add(i ? 190 : 160, (e) => {
       t.position.x = sx + (tx - sx) * e; t.position.y = sy + (ty - sy) * e + Math.sin(e * Math.PI) * cs * 0.6;
       t.rotation.z = Math.atan2(ty - sy, tx - sx) - Math.PI / 2;
-    }, { ease: E.inOutSine }).then(() => { S.bubbleBurst(tx, ty, 150, cs, 3); }));
+    }, { ease: E.inOutSine }).then(() => { S.bubbleBurst(tx, ty, 150, cs, 3); onImpact?.(q); }));
     px = tx; py = ty;
   });
   chain.then(() => Q.game.add(260, (e) => { t.scale.setScalar(cs * 0.6 * (1 - e)); t.position.y += cs * 0.04; })).then(() => S.fxRoot.remove(t));
+  return chain;
 };
 
-B.announceCombo = (name, at) => {
-  // Layered, Quest-friendly combo celebration; uses existing pooled scene FX.
+B.announceCombo = (key, at) => {
+  const [name, effect, weapon] = COMBOS[key];
   const x = B.X(at.c), y = B.Y(at.r, at.c), cs = B.cs;
-  Q.U.say(name + '!', 2600, 'cheer');
+  Q.U.say(name + '! ' + effect, 3200, 'cheer');
   S.floatText(x, y + cs, name, Math.round(cs * 0.48), '#fff0ad');
   S.ring(x, y, 120, cs * 3, 0xffd67a, 650);
-  S.ring(x, y, 95, cs * 4.4, 0x5ff0ff, 520);
-  S.glow(x, y, 90, cs * 3.5, 0x8defff, 460);
+  S.ring(x, y, 95, cs * 4.4, COLORS[weapon], 520);
+  S.glow(x, y, 90, cs * 3.5, COLORS[weapon], 460);
   S.bubbleBurst(x, y, 125, cs * 1.7, 5);
   Snd.play('chime', { rate: 1.35, vol: 0.72 });
 };
@@ -489,19 +514,20 @@ B.bombCombo = async (bombAt, otherAt) => {
   bomb.sp = null; bomb.t = -1;
   add(bombAt.r, bombAt.c);
   const bx = B.X(bombAt.c), by = B.Y(bombAt.r, bombAt.c);
-  Snd.play('thump', { vol: 1 }); Snd.duck(0.8); B.shake(220, B.cs * 0.1);
+  Snd.play('thump', { vol: 1 }); Snd.duck(0.8);
   S.ring(bx, by, 100, B.cs * 7, 0x9ff8ff, 650); S.glow(bx, by, 90, B.cs * 7, 0x5ff0ff, 700);
   Q.U.janice('cheer');
   if (other.sp === 'b') {
     other.sp = null;
     for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) add(r, c);
-    B.announceCombo('Royal Tidal Wave', bombAt); B.addScore(5000);
+    B.announceCombo('bb', bombAt);
+    B.addScore(G.flat().filter(Boolean).length * 75);
   } else {
     const t = other.t, targets = [];
     for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (G[r][c] && G[r][c].t === t) targets.push({ r, c });
     if (other.sp) {
-      B.announceCombo('Royal Arsenal', bombAt);
-      for (const p of targets) { const cell = G[p.r][p.c]; if (!cell.sp) { cell.sp = other.sp === 'w' ? 'w' : other.sp === 'q' ? 'q' : (Math.random() < 0.5 ? 'h' : 'v'); B.reskin(cell); S.ring(cell.node.position.x, cell.node.position.y, 100, B.cs * 1.4, 0xfff1b8, 300); } }
+      B.announceCombo(comboKey('b', other.sp), bombAt);
+      for (const p of targets) { const cell = G[p.r][p.c]; if (!cell.sp) { cell.sp = other.sp === 'w' ? 'w' : other.sp === 'q' ? 'q' : (Math.random() < 0.5 ? 'h' : 'v'); B.reskin(cell); S.ring(cell.node.position.x, cell.node.position.y, 100, B.cs * 1.4, COLORS[cell.sp], 420); } }
       Snd.play('chime', { rate: 1.5 });
       await wait(420);
     } else {
@@ -518,25 +544,34 @@ B.bombCombo = async (bombAt, otherAt) => {
 B.specialCombo = async (at, otherAt) => {
   const G = B.grid, a = G[at.r][at.c], b = G[otherAt.r][otherAt.c];
   const clear = new Map(); const add = (r, c) => { if (r >= 0 && r < N && c >= 0 && c < N) clear.set(r * N + c, { r, c }); };
-  const kinds = [a.sp, b.sp].map(k => k === 'v' ? 'h' : k).sort().join('');
+  const kinds = comboKey(a.sp, b.sp);
   Q.U.janice('cheer');
   a.sp = null; b.sp = null;
   add(at.r, at.c); add(otherAt.r, otherAt.c);
   const x = B.X(at.c), y = B.Y(at.r, at.c);
-  B.announceCombo({ww: 'Mega Depth Charge', qq: 'Torpedo Swarm', hq: 'Guided Tidal Strike', qw: 'Homing Depth Charges', hw: 'Tidal Bombstorm', hh: 'Crossfire Rockets'}[kinds] || 'Ocean Combo', at);
+  B.announceCombo(kinds, at);
   if (kinds.includes('q')) {
     const other = kinds.replace('q', '') || 'q';
     const tg = B.turtleTargets(at, clear, other === 'q' ? 9 : 3);
-    B.turtleSwim(at, tg); await wait(200);
     for (const p of tg) {
       if (other === 'q') add(p.r, p.c);
-      else if (other === 'h') { for (let i = 0; i < N; i++) add(p.r, i); B.tideFly(p, 'h'); }
-      else if (other === 'w') { for (let r = p.r - 1; r <= p.r + 1; r++) for (let c = p.c - 1; c <= p.c + 1; c++) add(r, c); S.ring(B.X(p.c), B.Y(p.r, p.c), 100, B.cs * 3.4, 0x7ff6ff, 480); }
+      else if (other === 'h') { for (let i = 0; i < N; i++) add(p.r, i); }
+      else if (other === 'w') { for (let r = p.r - 1; r <= p.r + 1; r++) for (let c = p.c - 1; c <= p.c + 1; c++) add(r, c); }
+    }
+    if (other === 'q') {
+      B.turtleSwim(at, tg);
+      await wait(200);
+    } else {
+      await B.turtleSwim(at, tg, (p) => {
+        if (other === 'h') B.tideFly(p, 'h');
+        else S.ring(B.X(p.c), B.Y(p.r, p.c), 100, B.cs * 3.4, COLORS.w, 480);
+        Snd.play(other === 'h' ? 'whoosh' : 'thump', { vol: 0.7 });
+      });
     }
     Snd.play('thump', { rate: 1.2 });
   } else if (kinds === 'ww') {
     for (let r = at.r - 3; r <= at.r + 3; r++) for (let c = at.c - 3; c <= at.c + 3; c++) add(r, c);
-    Snd.play('thump', { vol: 1 }); Snd.duck(0.6); B.shake(200, B.cs * 0.1);
+    Snd.play('thump', { vol: 1 }); Snd.duck(0.6);
     S.ring(x, y, 100, B.cs * 7.5, 0x7ff6ff, 650); S.glow(x, y, 90, B.cs * 8, 0x5ff0ff, 600);
   } else if (kinds.includes('w')) {
     for (let d = -1; d <= 1; d++) { for (let i = 0; i < N; i++) { add(at.r + d, i); add(i, at.c + d); } }
@@ -546,7 +581,7 @@ B.specialCombo = async (at, otherAt) => {
     for (let i = 0; i < N; i++) { add(at.r, i); add(i, at.c); }
     Snd.play('whoosh', { vol: 1 }); B.tideFly(at, 'h'); B.tideFly(at, 'v');
   }
-  B.addScore(clear.size * 60);
+  B.addScore([...clear.values()].filter(({ r, c }) => G[r][c]).length * 60);
   await B.clearCells(clear, 1);
   await B.gravity(1);
   await B.resolve(null);

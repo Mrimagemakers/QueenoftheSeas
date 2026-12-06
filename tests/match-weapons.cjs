@@ -2,7 +2,7 @@ const {test}=require('node:test');const assert=require('node:assert/strict');con
 function setup(){
  const c=vm.createContext({window:{},document:{addEventListener(){}},console,Math,Date,setTimeout,clearTimeout});
  vm.runInContext(fs.readFileSync('core.js','utf8'),c);const Q=c.window.QOS;
- Q.S={wx:x=>x,wy:y=>y,floatText(){}};c.window.THREE={};Q.Snd.play=()=>{};
+ Q.S={wx:x=>x,wy:y=>y,floatText(){},bubbleBurst(){},ring(){},glow(){}};c.window.THREE={};Q.Snd.play=()=>{};
  vm.runInContext(fs.readFileSync('board.js','utf8'),c);
  Q.U={syncGoal(){},bump(){},hideBubble(){},janice(){},say(){}};Q.Pop={open:null};
  Q.B.grid=Array.from({length:8},()=>Array(8).fill(null));return Q;
@@ -35,10 +35,11 @@ test('bomb blast covers 3x3 and clips at board edges',()=>{
  const Q=setup(),B=Q.B;assert.equal(B.area({sp:'w'},{r:3,c:3}).length,9);assert.equal(B.area({sp:'w'},{r:0,c:0}).length,4);
 });
 test('weapon combinations deliver larger blasts and nine-target swarms',async()=>{
- for(const [a,b,expected] of [['w','w',49],['h','w',39],['h','v',15],['q','q',11]]){
+ for(const [a,b,expected] of [['w','w',49],['h','w',39],['h','v',15],['q','q',11],['v','q',26],['q','w',23]]){
   const Q=setup(),B=Q.B;B.level={kind:'score'};Q.game.wait=async()=>{};
-  Q.S.ring=Q.S.glow=()=>{};Q.Snd.duck=()=>{};B.shake=B.tideFly=B.turtleSwim=()=>{};
+  Q.S.ring=Q.S.glow=()=>{};Q.Snd.duck=()=>{};B.tideFly=()=>{}; B.turtleSwim=async (_, targets, impact)=>targets.forEach(p=>impact?.(p));
   B.grid=Array.from({length:8},()=>Array.from({length:8},()=>({t:1,sp:null})));
+  B.turtleTargets = (_, __, count) => Array.from({length:count}, (_, i)=>({r:[0,4,7][i%3],c:1+Math.floor(i/3)}));
   B.grid[3][3].sp=a;B.grid[3][4].sp=b;
   let affected;B.clearCells=async c=>affected=c;B.gravity=async()=>{};B.resolve=async()=>{};
   await B.specialCombo({r:3,c:3},{r:3,c:4});
@@ -46,9 +47,47 @@ test('weapon combinations deliver larger blasts and nine-target swarms',async()=
  }
 });
 test('two amulets clear the full board',async()=>{
- const Q=setup(),B=Q.B;Q.S.ring=Q.S.glow=()=>{};Q.Snd.duck=()=>{};B.shake=()=>{};
+ const Q=setup(),B=Q.B;Q.S.ring=Q.S.glow=()=>{};Q.Snd.duck=()=>{};
  B.grid=Array.from({length:8},()=>Array.from({length:8},()=>({t:1,sp:null})));
  B.grid[3][3].sp='b';B.grid[3][4].sp='b';let count;
  B.clearCells=async c=>count=c.size;B.gravity=async()=>{};B.resolve=async()=>{};
  await B.bombCombo({r:3,c:3},{r:3,c:4});assert.equal(count,64);
+});
+
+test('each Royal Arsenal transforms only matching normal gems and keeps weapon identities', async () => {
+ for (const [weapon, expected] of [['v', ['h','v']], ['w', ['w']], ['q', ['q']]]) {
+  const Q = setup(), B = Q.B;
+  Q.Snd.duck = () => {};
+  Q.game.wait = async () => {};
+  B.grid[2][2] = {t:-1, sp:'b'};
+  B.grid[2][3] = {t:1, sp:weapon};
+  B.grid[3][3] = {t:1, sp:null};
+  B.grid[3][4] = {t:2, sp:null};
+  B.reskin = (cell) => { cell.node = {position:{x:0,y:0}}; };
+  B.clearCells = async clear => assert.deepEqual([...clear.keys()], [18,19,27]);
+  B.gravity = B.resolve = async () => {};
+  await B.bombCombo({r:2,c:2}, {r:2,c:3});
+  assert.ok(expected.includes(B.grid[3][3].sp));
+  assert.equal(B.grid[3][4].sp, null);
+ }
+});
+
+test('combo hint selects only adjacent weapons', () => {
+ const {B} = setup();
+ B.grid[2][2] = {sp:'b'};
+ B.grid[3][3] = {sp:'w'};
+ assert.equal(B.findWeaponPair(), null);
+ B.grid[2][3] = {sp:'v'};
+ assert.equal(JSON.stringify(B.findWeaponPair()), '{"a":{"r":2,"c":2},"b":{"r":2,"c":3}}');
+});
+
+test('combo bonus counts occupied cells on shaped boards', async () => {
+ const Q = setup(), B = Q.B;
+ B.grid[3][3] = {t:1, sp:'h'};
+ B.grid[3][4] = {t:2, sp:'v'};
+ B.grid[3][5] = {t:3, sp:null};
+ B.tideFly = () => {};
+ B.clearCells = B.gravity = B.resolve = async () => {};
+ await B.specialCombo({r:3,c:3}, {r:3,c:4});
+ assert.equal(B.score, 180);
 });
