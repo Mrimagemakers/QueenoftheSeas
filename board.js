@@ -70,14 +70,14 @@ B.drawPanel = (force) => {
   // deep glass behind the cells
   const rr = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
   rr(ox - C * 0.12, oy - C * 0.12, N * C + C * 0.24, rowsTall * C + C * 0.24, C * 0.3);
-  const gr = g.createLinearGradient(0, oy, 0, oy + rowsTall * C); gr.addColorStop(0, 'rgba(6,52,78,.82)'); gr.addColorStop(1, 'rgba(3,22,40,.88)');
+  const gr = g.createLinearGradient(0, oy, 0, oy + rowsTall * C); gr.addColorStop(0, 'rgba(26,79,139,.95)'); gr.addColorStop(1, 'rgba(13,39,95,.96)');
   g.fillStyle = gr; if (!B.level || B.level.shape === 'rectangle') g.fill();
   for (let c = 0; c < N; c++) for (let r = 0; r < N; r++) {
     if (!B.active(r, c)) continue;
     const x = ox + c * C, y = oy + (B.level?.brick && c % 2 ? C * 0.5 : 0) + r * C;
     rr(x + C * 0.05, y + C * 0.05, C * 0.9, C * 0.9, C * 0.2);
-    g.fillStyle = (r + c) % 2 ? 'rgba(100,208,240,.30)' : 'rgba(100,208,240,.18)'; g.fill();
-    g.lineWidth = 1.5 * u; g.strokeStyle = '#d4b96b'; g.stroke();
+    g.fillStyle = (r + c) % 2 ? '#447db0' : '#396b9e'; g.fill();
+    g.lineWidth = 1 * u; g.strokeStyle = '#a5d9f37a'; g.stroke();
   }
   // Shaped boards use the gold cell outlines instead of a rectangular surround.
   if (!B.level || B.level.shape === 'rectangle') {
