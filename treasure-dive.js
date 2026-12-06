@@ -4,7 +4,7 @@
 const T = window.THREE;
 const byId = id => document.getElementById(id);
 const status = byId('status'), count = byId('count'), replay = byId('replay');
-const vr = byId('vr'), ar = byId('ar');
+const vr = byId('vr'), ar = byId('ar'), mainScreen = byId('main-screen');
 let renderer;
 try {
   renderer = new T.WebGLRenderer({ alpha: true, antialias: true });
@@ -17,6 +17,8 @@ document.body.append(renderer.domElement);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.xr.enabled = true;
 renderer.xr.setReferenceSpaceType('local');
+// Reduce the number of pixels rendered for each eye on the headset.
+renderer.xr.setFramebufferScaleFactor(0.8);
 
 const scene = new T.Scene();
 const camera = new T.PerspectiveCamera(62, 1, 0.04, 50);
@@ -84,8 +86,10 @@ function panel(y, width, height, action) {
   };
 }
 const heading = panel(0.69, 1.9, 0.30);
-const exit = panel(-0.89, 0.78, 0.23, () => session?.end().catch(() => {}));
-exit.write('Exit XR');
+const exit = panel(-0.89, 1.22, 0.24, () => {
+  session?.end().catch(() => {});
+});
+exit.write('Return to main screen');
 exit.mesh.visible = false;
 
 let session = null, placed = true, launchPending = false, collected = 0;
@@ -178,6 +182,7 @@ renderer.setAnimationLoop((time, frame) => {
     }
   }
   relics.forEach((mesh, i) => {
+    if (!mesh.visible) return;
     mesh.rotation.y = time * 0.0007 + i;
     mesh.position.y = mesh.userData.height + Math.sin(time * 0.002 + i) * 0.04;
   });
@@ -201,13 +206,16 @@ async function enter(name) {
   launchPending = true;
   buttons();
   let requested;
+  let returnOnEnd = true;
   try {
     requested = await navigator.xr.requestSession(name);
     session = requested;
     requested.addEventListener('end', () => {
       session = null;
-      preview(); resize(); buttons();
-      status.textContent = 'Dive ended. You can rejoin or continue on this screen.';
+      if (returnOnEnd) {
+        renderer.setAnimationLoop(null);
+        location.replace(mainScreen.href);
+      }
     }, { once: true });
     placed = false;
     reef.visible = false;
@@ -215,6 +223,7 @@ async function enter(name) {
     exit.mesh.visible = true;
     await renderer.xr.setSession(requested);
   } catch {
+    returnOnEnd = false;
     if (requested) await requested.end().catch(() => {});
     session = null;
     preview(); resize();
