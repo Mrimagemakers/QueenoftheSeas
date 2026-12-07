@@ -24,17 +24,23 @@ const supported = () => !!(window.isSecureContext && navigator.mediaDevices?.get
 async function start({ onStop, exitButton = true } = {}) {
   if (stream) return true;
   if (!supported()) throw new Error('Camera not available');
-  stream = await navigator.mediaDevices.getUserMedia({
+  const request = navigator.mediaDevices.getUserMedia({
     audio: false,
-    video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }
+    video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }
   });
+  // Never leave the game waiting on a camera prompt that iOS didn't show.
+  stream = await Promise.race([request, new Promise((_, no) => setTimeout(() => {
+    request.then(s => s.getTracks().forEach(t => t.stop())).catch(() => {});
+    no(Object.assign(new Error('Camera did not respond'), { name: 'TimeoutError' }));
+  }, 15000))]);
   video = document.createElement('video');
   video.className = 'camera-ar-video';
   video.setAttribute('playsinline', ''); video.setAttribute('muted', ''); video.setAttribute('autoplay', '');
   video.muted = true; video.playsInline = true;
   video.srcObject = stream;
   document.body.prepend(video);
-  await video.play().catch(() => {});
+  // iOS can leave play() pending; don't wait on it for more than a moment.
+  await Promise.race([video.play().catch(() => {}), new Promise(r => setTimeout(r, 1500))]);
   document.documentElement.classList.add('camera-ar');
   if (exitButton) {
     exitBtn = document.createElement('button');
@@ -99,6 +105,17 @@ async function quickLook(object, name = 'model') {
   const data = ex.parseAsync ? await ex.parseAsync(object) : await ex.parse(object);
   const url = URL.createObjectURL(new Blob([data], { type: 'model/vnd.usdz+zip' }));
   return { url, filename: name + '.usdz' };
+}
+
+/* Add ?debug=1 to the address to show any script error on screen (for testing on iPad). */
+if (/[?&]debug=1/.test(location.search)) {
+  const box = document.createElement('pre');
+  box.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:99999;margin:0;max-height:40vh;overflow:auto;padding:8px;background:#400c;color:#fff;font:12px/1.35 monospace;white-space:pre-wrap;pointer-events:none';
+  const log = msg => { if (!box.isConnected) document.body.append(box); box.textContent += msg + '\n'; };
+  addEventListener('error', e => log('Error: ' + e.message + ' @ ' + (e.filename || '').split('/').pop() + ':' + e.lineno));
+  addEventListener('unhandledrejection', e => log('Promise: ' + (e.reason?.stack || e.reason)));
+  window.CameraAR_log = log;
+  log('debug on · ' + navigator.userAgent.slice(0, 90) + ' · xr=' + !!navigator.xr + ' · gUM=' + supported() + ' · quicklook=' + quickLookSupported);
 }
 
 window.CameraAR = {

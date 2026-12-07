@@ -45,7 +45,7 @@ void window.loadJaniceModel(1.52).then(guide => {
   guide.traverse(node => {
     if (node.isMesh) { node.userData.action = 'guide'; guideTargets.push(node); }
   });
-  prepareQuickLook();
+  setTimeout(prepareQuickLook, 4000);
 }).catch(error => console.warn('Janice 3D guide unavailable', error));
 const fog = new T.FogExp2(0x041d31, 0.105);
 const picture = new T.TextureLoader().load('assets/bg_midnight_trench.webp');
@@ -424,9 +424,9 @@ async function enterCameraAR() {
   if (cameraMode) { C.stop(); return; }
   launchPending = true; buttons();
   try {
-    const motion = C.gyro();             // ask for motion access in the same tap as the camera
     await C.start({ onStop: () => {
       cameraMode = false;
+      look.hidden = true;
       camera.quaternion.identity();
       preview();
       buttons();
@@ -434,14 +434,23 @@ async function enterCameraAR() {
     } });
     cameraMode = true;
     environment(true);
-    status.textContent = (await motion)
-      ? 'Move your iPad to look around the reef. Tap targets to play.'
-      : 'Tap targets to play. Allow Motion & Orientation access to look around.';
+    // Ask for motion access with its own tap: iOS can stall when two permission prompts overlap.
+    const needsTap = typeof window.DeviceOrientationEvent?.requestPermission === 'function';
+    if (needsTap) {
+      look.hidden = false;
+      status.textContent = 'Tap targets to play. Tap “Look around” to steer the view by moving your iPad.';
+    } else {
+      void C.gyro();
+      status.textContent = 'Move your device to look around the reef. Tap targets to play.';
+    }
   } catch (err) {
     C.stop();
     status.textContent = err && err.name === 'NotAllowedError'
       ? 'AR needs camera access. Allow the camera in Settings › Safari › Camera, then try again.'
-      : 'Could not open the camera for AR. Keep playing here.';
+      : err && err.name === 'TimeoutError'
+        ? 'The camera did not start. Close other apps using the camera, reload, and try again.'
+        : 'Could not open the camera for AR. Keep playing here.';
+    window.CameraAR_log?.('AR start failed: ' + (err?.name || '') + ' ' + (err?.message || err));
   } finally {
     launchPending = false; buttons();
   }
@@ -482,4 +491,11 @@ async function enter(name) {
 }
 vr.addEventListener('click', () => enter('immersive-vr'));
 ar.addEventListener('click', () => hasAR ? enter('immersive-ar') : enterCameraAR());
+const look = byId('look');
+look.addEventListener('click', async () => {
+  look.hidden = true;
+  status.textContent = (await window.CameraAR.gyro())
+    ? 'Move your iPad to look around the reef. Tap targets to play.'
+    : 'Motion access is off. Turn on Settings › Safari › Motion & Orientation Access to look around.';
+});
 })();

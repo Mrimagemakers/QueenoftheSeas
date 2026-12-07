@@ -43,8 +43,9 @@ function setupCameraAR() {
     } catch (err) {
       C.stop(); restore();
       const denied = err && (err.name === 'NotAllowedError' || err.name === 'SecurityError');
+      window.CameraAR_log?.('AR start failed: ' + (err?.name || '') + ' ' + (err?.message || err));
       U.say(denied ? 'AR needs camera access. Allow the camera in Settings › Safari › Camera, then try again.'
-        : 'Could not open the camera for AR.', 4200);
+        : 'Could not open the camera for AR. Reload and try again.', 4200);
     }
   });
 }
