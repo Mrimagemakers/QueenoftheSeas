@@ -5,7 +5,7 @@ const T = window.THREE, R = window.DiveRules;
 const byId = id => document.getElementById(id);
 const status = byId('status'), count = byId('count'), replay = byId('replay');
 const vr = byId('vr'), ar = byId('ar');
-let renderer;
+let renderer, cameraMode = false;
 try {
   renderer = new T.WebGLRenderer({ alpha: true, antialias: true });
 } catch {
@@ -45,6 +45,7 @@ void window.loadJaniceModel(1.52).then(guide => {
   guide.traverse(node => {
     if (node.isMesh) { node.userData.action = 'guide'; guideTargets.push(node); }
   });
+  prepareQuickLook();
 }).catch(error => console.warn('Janice 3D guide unavailable', error));
 const fog = new T.FogExp2(0x041d31, 0.105);
 const picture = new T.TextureLoader().load('assets/bg_midnight_trench.webp');
@@ -314,6 +315,16 @@ for (let i = 0; i < 2; i++) {
     select();
   });
 }
+async function prepareQuickLook() {
+  const C = window.CameraAR, link = byId('janice-room');
+  if (!C?.quickLookSupported || !link) return;
+  try {
+    const model = await window.loadJaniceModel(1.6);
+    const { url } = await C.quickLook(model, 'dr-janice-miller');
+    link.href = url;
+    link.hidden = false;
+  } catch (error) { console.warn('AR Quick Look unavailable', error); }
+}
 function environment(immersiveAR) {
   backdrop.visible = ocean.visible = !immersiveAR;
   scene.fog = immersiveAR ? null : fog;
@@ -382,6 +393,7 @@ renderer.setAnimationLoop((time, frame) => {
       line.material.color.setHex(hit ? 0xffe099 : 0x8ce7dd);
     }
   }
+  if (cameraMode) window.CameraAR.applyGyro(camera);
   renderer.render(scene, camera);
 });
 function headingsChanged() {
@@ -395,14 +407,45 @@ const supports = async name => {
   try { return !!(await navigator.xr?.isSessionSupported(name)); } catch { return false; }
 };
 const [hasVR, hasAR] = await Promise.all([supports('immersive-vr'), supports('immersive-ar')]);
+// iPad/iPhone Safari has no WebXR AR: fall back to the rear camera with motion look.
+const cameraAR = !hasAR && !!window.CameraAR?.supported();
 function buttons() {
-  vr.disabled = !hasVR || launchPending || !!session;
-  ar.disabled = !hasAR || launchPending || !!session;
+  vr.disabled = !hasVR || launchPending || !!session || cameraMode;
+  ar.disabled = !(hasAR || cameraAR) || launchPending || !!session;
+  ar.textContent = cameraMode ? 'Exit AR' : 'Enter AR';
 }
 buttons();
 status.textContent = hasVR || hasAR
   ? 'Use a controller trigger in XR, or tap targets on this screen.'
+  : cameraAR ? 'Tap Enter AR to dive over your camera view, or tap targets here.'
   : 'Play here by clicking or tapping targets.';
+async function enterCameraAR() {
+  const C = window.CameraAR;
+  if (cameraMode) { C.stop(); return; }
+  launchPending = true; buttons();
+  try {
+    const motion = C.gyro();             // ask for motion access in the same tap as the camera
+    await C.start({ onStop: () => {
+      cameraMode = false;
+      camera.quaternion.identity();
+      preview();
+      buttons();
+      status.textContent = 'AR ended. Tap Enter AR again or keep playing here.';
+    } });
+    cameraMode = true;
+    environment(true);
+    status.textContent = (await motion)
+      ? 'Move your iPad to look around the reef. Tap targets to play.'
+      : 'Tap targets to play. Allow Motion & Orientation access to look around.';
+  } catch (err) {
+    C.stop();
+    status.textContent = err && err.name === 'NotAllowedError'
+      ? 'AR needs camera access. Allow the camera in Settings › Safari › Camera, then try again.'
+      : 'Could not open the camera for AR. Keep playing here.';
+  } finally {
+    launchPending = false; buttons();
+  }
+}
 async function enter(name) {
   if (session || launchPending) return;
   launchPending = true;
@@ -438,5 +481,5 @@ async function enter(name) {
   }
 }
 vr.addEventListener('click', () => enter('immersive-vr'));
-ar.addEventListener('click', () => enter('immersive-ar'));
+ar.addEventListener('click', () => hasAR ? enter('immersive-ar') : enterCameraAR());
 })();

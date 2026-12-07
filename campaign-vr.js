@@ -7,12 +7,55 @@ const vrButton = document.getElementById('campaign-vr');
 const arButton = document.getElementById('campaign-ar');
 const byId = id => document.getElementById(id);
 
+/* iPad/iPhone Safari has no WebXR AR: play the live board over the rear camera instead. */
+function setupCameraAR() {
+  const C = window.CameraAR;
+  if (!C?.supported()) return;
+  arButton.disabled = false;
+  arButton.title = 'Play the expedition over your camera view';
+  if (location.hash === '#play-ar') arButton.focus();
+  let saved = null;
+  const restore = () => {
+    if (!saved) return;
+    S.bg.visible = true;
+    S.composer = saved.composer;
+    S.renderer.setClearAlpha(saved.alpha);
+    saved = null;
+    arButton.disabled = false;
+    arButton.textContent = 'AR'; arButton.setAttribute('aria-label', 'Play in AR');
+  };
+  arButton.addEventListener('click', async () => {
+    if (C.active) { C.stop(); return; }
+    Snd.unlock();
+    arButton.disabled = true;
+    try {
+      await C.start({ onStop: restore, exitButton: false });
+      arButton.textContent = '✕'; arButton.setAttribute('aria-label', 'Exit AR');
+      saved = { composer: S.composer, alpha: S.renderer.getClearAlpha() };
+      S.bg.visible = false;
+      S.composer = null;                 // bloom output is opaque; render straight to the transparent canvas
+      S.renderer.setClearAlpha(0);
+      if (U.screen === 'map') {
+        if (Pop.open) Pop.close();
+        U.startLevel(Math.min(Q.P.unlocked, Q.LEVELS));
+      }
+      arButton.disabled = false;
+    } catch (err) {
+      C.stop(); restore();
+      const denied = err && (err.name === 'NotAllowedError' || err.name === 'SecurityError');
+      U.say(denied ? 'AR needs camera access. Allow the camera in Settings › Safari › Camera, then try again.'
+        : 'Could not open the camera for AR.', 4200);
+    }
+  });
+}
+
 Q.initCampaignVR = async () => {
   const xr = navigator.xr;
   const modes = [['immersive-vr', vrButton], ['immersive-ar', arButton]];
   const supported = await Promise.all(modes.map(async ([mode]) => {
     try { return await xr?.isSessionSupported(mode); } catch { return false; }
   }));
+  if (!supported[1]) setupCameraAR();
   if (!supported.some(Boolean)) return;
 
   const renderer = S.renderer;
