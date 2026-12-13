@@ -39,6 +39,10 @@ function setupCameraAR() {
         if (Pop.open) Pop.close();
         U.startLevel(Math.min(Q.P.unlocked, Q.LEVELS));
       }
+      // The board springs up out of the floor in front of the camera.
+      const g = B.group;
+      Q.ui.add(800, e => { g.scale.setScalar(0.2 + 0.8 * e); g.position.y = (e - 1) * S.H * 0.45; }, { ease: Q.Ease.outBack })
+        .then(() => { g.scale.setScalar(1); g.position.y = 0; });
       arButton.disabled = false;
     } catch (err) {
       C.stop(); restore();
@@ -77,10 +81,31 @@ Q.initCampaignVR = async () => {
 
   const station = new T.Group();
   room.add(station);
-  const target = new T.WebGLRenderTarget(1, 1);
-  const board = new T.Mesh(new T.PlaneGeometry(1, 1),
-    new T.MeshBasicMaterial({ map: target.texture, toneMapped: false }));
+  // Invisible hit surface. The live 3D board (gems, frame, pop-ups) is drawn on top of it at room scale.
+  const board = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ visible: false }));
   station.add(board);
+  // Pop-up puzzle: the board rises out of the floor or table and can be resized.
+  let zoom = 1, popStart = 0, popLevel = null, tray = null;
+  const ZOOM_MIN = 0.6, ZOOM_MAX = 1.6;
+  const setZoom = value => { zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, value)); };
+  const boardMatrix = new T.Matrix4(), liftMatrix = new T.Matrix4(), scaleMatrix = new T.Matrix4();
+  const centerMatrix = new T.Matrix4();
+  const savedClip = new T.Plane();
+  function ensureTray() {
+    if (tray || !B.panel) return;
+    const gold = new T.MeshStandardMaterial({ color: 0xb98d45, metalness: 0.65, roughness: 0.35 });
+    const deep = new T.MeshStandardMaterial({ color: 0x0b2b3a, metalness: 0.2, roughness: 0.6 });
+    tray = new T.Mesh(new T.BoxGeometry(1.025, 1.025, 1), [gold, gold, gold, gold, deep, deep]);
+    tray.visible = false;
+    B.panel.add(tray);
+  }
+  function resetBoard3D() {
+    S.scene.matrixAutoUpdate = true;
+    S.scene.matrix.identity();
+    S.scene.matrixWorldNeedsUpdate = true;
+    if (S.bg) S.bg.visible = true;
+    if (tray) tray.visible = false;
+  }
 
   const makePanel = (width, height, pixelsWide, pixelsHigh) => {
     const canvas = document.createElement('canvas');
@@ -111,9 +136,10 @@ Q.initCampaignVR = async () => {
   const arControls = [
     ['Trident', 'btTrident', 'cTrident'], ['Amulet', 'btAmulet', 'cAmulet'],
     ['Tools', 'btTools'], ['Pearl Shop', 'btShop', 'cChest'],
-    ['Help', 'bHelp'], ['Pause', 'bPause'], ['Sound', 'bSound'], ['Reposition']
-  ].map(([label, id, count]) => ({
-    label, id, count, ...makePanel(0.49, 0.19, 384, 128), previous: ''
+    ['Help', 'bHelp'], ['Pause', 'bPause'], ['Sound', 'bSound'], ['Reposition'],
+    ['Bigger board', null, null, 'bigger'], ['Smaller board', null, null, 'smaller']
+  ].map(([label, id, count, act]) => ({
+    label, id, count, act, ...makePanel(0.49, 0.19, 384, 128), previous: ''
   }));
   const arStats = makePanel(2.07, 0.14, 1024, 72);
   const janiceLabel = makePanel(0.55, 0.14, 512, 128);
@@ -221,6 +247,8 @@ Q.initCampaignVR = async () => {
       }
       const control = arControls.find(item => item.mesh === hit.object);
       if (control?.id) byId(control.id).click();
+      else if (control?.act === 'bigger') setZoom(zoom + 0.15);
+      else if (control?.act === 'smaller') setZoom(zoom - 0.15);
       else if (control) { placeOnSurface = hasSurface; placed = false; }
       return;
     }
@@ -316,14 +344,26 @@ Q.initCampaignVR = async () => {
       station.rotation.y = Math.atan2(-forward.x, -forward.z);
       station.updateMatrixWorld(true);
       placed = true;
+      popStart = performance.now();
     }
 
-    const aspect = S.W / S.H;
-    const height = isAR() ? Math.min(1.40, 2.15 / aspect) : Math.min(1.65, 2.65 / aspect);
-    board.scale.set(height * aspect, height, 1);
+    // Thumbstick up/down on either controller resizes the board.
+    for (const source of session.inputSources) {
+      const axes = source.gamepad?.axes;
+      const y = axes && axes.length >= 4 ? axes[3] : 0;
+      if (Math.abs(y) > 0.35) setZoom(zoom - y * 0.015);
+    }
+    // Size the room-scale puzzle by the board itself (not the whole screen) so it reads as one big object.
+    const depthK = S.zk(B.panel.position.z);
+    const boardPxW = B.panel.scale.x / depthK, boardPxH = B.panel.scale.y / depthK;
+    const boardCx = B.panel.position.x / depthK, boardCy = B.panel.position.y / depthK;
+    const height = (isAR() ? 1.15 : 1.3) * zoom;              // metres tall
+    const mPerPx = height / boardPxH, boardWidth = boardPxW * mPerPx;
+    board.scale.set(S.W * mPerPx, S.H * mPerPx, 1);           // hit surface still spans the full game view
+    board.position.set(-boardCx * mPerPx, -boardCy * mPerPx, 0);
     hud.mesh.position.set(0, height / 2 + 0.12, 0.01);
-    home.mesh.position.set(0, -height / 2 - (isAR() ? 0.57 : 0.14), 0.01);
-    janiceGuide.position.set(Math.max(0.79, board.scale.x / 2 + 0.33), -height * 0.20, 0.045);
+    home.mesh.position.set(0, -height / 2 - (isAR() ? 0.80 : 0.14), 0.01);
+    janiceGuide.position.set(Math.max(0.79, boardWidth / 2 + 0.36), -height * 0.20, 0.045);
     janiceLabel.mesh.position.set(0, -0.10, 0.02);
     tipPanel.mesh.visible = !profile.open;
     drawTip(U.guideCaption || '');
@@ -337,7 +377,7 @@ Q.initCampaignVR = async () => {
         if (control.count) label += ' ' + byId(control.count).textContent;
         if (control.id === 'bSound') label += Snd.on ? ' On' : ' Off';
         if ((control.id === 'btTrident' && B.armed === 'trident') || (control.id === 'btAmulet' && B.armed === 'amulet')) label = '✓ ' + label;
-        const subtitle = control.id ? '' : (hasSurface ? 'Place above surface' : 'Center in front');
+        const subtitle = control.act ? `${Math.round(zoom * 100)}%` : control.id ? '' : (hasSurface ? 'Place above surface' : 'Center in front');
         const text = label + subtitle;
         if (text !== control.previous) { draw(control, label, subtitle); control.previous = text; }
       });
@@ -350,17 +390,23 @@ Q.initCampaignVR = async () => {
       hudText = title + goal;
     }
 
-    const scale = Math.min(1, 1280 / Math.max(S.W, S.H));
-    const width = Math.max(1, Math.round(S.W * scale)), pixelsHigh = Math.max(1, Math.round(S.H * scale));
-    if (target.width !== width || target.height !== pixelsHigh) target.setSize(width, pixelsHigh);
-    const xrTarget = renderer.getRenderTarget();
-    renderer.xr.enabled = false;
-    try {
-      renderer.setRenderTarget(target);
-      renderer.render(S.scene, S.camera);
-    } finally {
-      renderer.setRenderTarget(xrTarget);
-      renderer.xr.enabled = true;
+    // Each new expedition pops up again.
+    const level = B.level?.n;
+    if (level !== popLevel) { popLevel = level; popStart = performance.now(); }
+    const pop = Q.Ease.outBack(Math.min(1, (performance.now() - popStart) / 800));
+    const k = mPerPx * (0.2 + 0.8 * pop);                       // metres per screen pixel
+    liftMatrix.makeTranslation(0, (pop - 1) * height * 0.75, 0.02);
+    boardMatrix.multiplyMatrices(station.matrixWorld, liftMatrix.multiply(scaleMatrix.makeScale(k, k, k)))
+      .multiply(centerMatrix.makeTranslation(-boardCx, -boardCy, 0));
+    S.scene.matrixAutoUpdate = false;
+    S.scene.matrix.copy(boardMatrix);
+    S.scene.matrixWorldNeedsUpdate = true;
+    S.bg.visible = false;
+    ensureTray();
+    if (tray) {
+      tray.visible = B.visible;
+      tray.scale.z = B.cs * 0.55;
+      tray.position.z = -B.cs * 0.29;
     }
     for (const { controller, beam, outline } of controllers) {
       outline.visible = false;
@@ -372,17 +418,25 @@ Q.initCampaignVR = async () => {
       const cell = B.cellAt(x, y);
       if (!cell) continue;
       outline.position.set(
-        (B.cx(cell.c) / S.W - 0.5) * board.scale.x,
-        (0.5 - B.cy(cell.r, cell.c) / S.H) * board.scale.y, 0.025
+        board.position.x + (B.cx(cell.c) / S.W - 0.5) * board.scale.x,
+        board.position.y + (0.5 - B.cy(cell.r, cell.c) / S.H) * board.scale.y, 0.025
       );
       outline.scale.set(B.cs / S.W * board.scale.x, B.cs / S.H * board.scale.y, 1);
       outline.visible = true;
     }
-    if (isAR()) {
-      const alpha = renderer.getClearAlpha();
-      renderer.setClearAlpha(0);
-      try { renderer.render(room, camera); } finally { renderer.setClearAlpha(alpha); }
-    } else renderer.render(room, camera);
+    const alpha = renderer.getClearAlpha(), autoClear = renderer.autoClear;
+    if (isAR()) renderer.setClearAlpha(0);
+    try {
+      renderer.render(room, camera);
+      renderer.autoClear = false;
+      savedClip.copy(S.clipPlane);
+      S.clipPlane.applyMatrix4(boardMatrix);   // the falling-gem clip line lives in screen pixels
+      renderer.render(S.scene, camera);
+    } finally {
+      S.clipPlane.copy(savedClip);
+      renderer.autoClear = autoClear;
+      renderer.setClearAlpha(alpha);
+    }
     return true;
   };
 
@@ -414,6 +468,7 @@ Q.initCampaignVR = async () => {
           hitSource?.cancel();
           hitSource = null;
           session = null;
+          resetBoard3D();
           if (returning) mapPending = true;
         }, { once: true });
         await renderer.xr.setSession(requested);
@@ -432,6 +487,7 @@ Q.initCampaignVR = async () => {
       } catch {
         if (requested && session === requested) await requested.end().catch(() => {});
         session = null;
+        resetBoard3D();
         U.say(`Could not start immersive ${ar ? 'AR' : 'VR'}. Try again from the game screen.`, 3200);
       } finally {
         opening = false; button.disabled = false;
