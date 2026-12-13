@@ -237,7 +237,7 @@ Q.initCampaignVR = async () => {
   function hitTest() {
     intersections.length = 0;
     const candidates = profile.open ? [profile.mesh, home.mesh, ...guideTargets] :
-      [...(isAR() ? arTargets : vrTargets), ...guideTargets, ...(portrait.visible ? [portrait] : [])];
+      [...arTargets, ...guideTargets, ...(portrait.visible ? [portrait] : [])];
     if (Pop.open) candidates.push(popupSurface);
     ray.intersectObjects(candidates.filter(o => !(Pop.open && o === board)), false, intersections);
     return intersections[0];
@@ -433,7 +433,7 @@ Q.initCampaignVR = async () => {
         pokeRay.set(local.copy(handPos).addScaledVector(boardNormal, 0.03), boardNormal.clone().negate());
         pokeRay.far = 0.05;
         const hits = pokeRay.intersectObjects(profile.open ? [profile.mesh, home.mesh] :
-          [...(isAR() ? arTargets : vrTargets)].filter(o => o !== board && o.visible), false);
+          [...arTargets].filter(o => o !== board && o.visible), false);
         if (hits[0] && !h.panelPoked) { h.panelPoked = true; selectHit(hits[0]); pulse(0.3, 30); }
         else if (!hits[0]) h.panelPoked = false;
       }
@@ -639,12 +639,12 @@ Q.initCampaignVR = async () => {
     else { boardRoot.position.set(0, 0, 0); boardRoot.rotation.x = 0; }
     const top = tableMode ? 0.5 : height / 2;          // upright panels sit above the board area
     hud.mesh.position.set(0, top + 0.12, 0.01);
-    home.mesh.position.set(0, tableMode ? top + 0.52 : -height / 2 - (isAR() ? 0.80 : 0.14), 0.01);
+    home.mesh.position.set(0, tableMode ? top + 0.52 : -height / 2 - 0.80, 0.01);
     janiceGuide.position.set(Math.max(1.22, boardWidth / 2 + 0.45), tableMode ? -0.25 : -height * 0.20, 0.045);
     janiceLabel.mesh.position.set(0, -0.10, 0.02);
     tipPanel.mesh.visible = !profile.open;
     drawTip(U.guideCaption || '');
-    if (isAR()) {
+    {  // stats and control buttons: shown in AR and VR
       arStats.mesh.position.set(0, top + 0.31, 0.01);
       const stats = `Pearls ${byId('sPearls').textContent}   ·   Stars ${byId('sStars').textContent}   ·   ${byId('sRank').textContent}`;
       if (stats !== statsText) { draw(arStats, stats); statsText = stats; }
@@ -749,10 +749,10 @@ Q.initCampaignVR = async () => {
         session = requested; mode = sessionMode; placed = false; returning = false;
         hasSurface = false; placeOnSurface = false;
         reef.visible = !ar;
-        arStats.mesh.visible = ar;
+        arStats.mesh.visible = true;
         profile.show(false);
         void loadJanice();
-        arControls.forEach(control => { control.mesh.visible = ar; });
+        arControls.forEach(control => { control.mesh.visible = true; });
         draw(home, '‹ Back to Home');
         if (ar) requested.addEventListener('selectstart', arSelect);
         requested.addEventListener('end', () => {
