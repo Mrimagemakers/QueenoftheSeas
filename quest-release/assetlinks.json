@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.pengamepublishing.queenoftheseas",
+      "sha256_cert_fingerprints": [
+        "D8:AF:BC:FF:04:6E:5E:2A:C7:FF:4F:D0:EB:AE:BB:9E:58:24:35:81:72:BE:94:D1:12:1D:43:B5:99:66:A7:3E"
+      ]
+    }
+  }
+]

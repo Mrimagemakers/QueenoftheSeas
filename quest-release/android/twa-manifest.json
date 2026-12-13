@@ -1,0 +1,56 @@
+{
+  "packageId": "com.pengamepublishing.queenoftheseas",
+  "applicationId": "",
+  "host": "mrimagemakers.github.io",
+  "name": "Queen of the Seas: A Deep Sea Odyssey",
+  "launcherName": "Queen of the Seas",
+  "display": "standalone",
+  "themeColor": "#062E43",
+  "themeColorDark": "#000000",
+  "navigationColor": "#000000",
+  "navigationColorDark": "#000000",
+  "navigationDividerColor": "#000000",
+  "navigationDividerColorDark": "#000000",
+  "backgroundColor": "#062E43",
+  "enableNotifications": false,
+  "enableMicrophone": false,
+  "enableXRScene": true,
+  "startUrl": "/QueenoftheSeas/",
+  "iconUrl": "https://mrimagemakers.github.io/QueenoftheSeas/assets/quest-512.png",
+  "maskableIconUrl": "https://mrimagemakers.github.io/QueenoftheSeas/assets/quest-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./android.keystore",
+    "alias": "queenoftheseas"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://mrimagemakers.github.io/QueenoftheSeas/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": false,
+  "isChromeOSOnly": false,
+  "isMetaQuest": true,
+  "horizonOSAppMode": "2D",
+  "fullScopeUrl": "https://mrimagemakers.github.io/QueenoftheSeas/",
+  "minSdkVersion": 29,
+  "orientation": "landscape",
+  "fingerprints": [
+    {
+      "name": "release",
+      "value": "D8:AF:BC:FF:04:6E:5E:2A:C7:FF:4F:D0:EB:AE:BB:9E:58:24:35:81:72:BE:94:D1:12:1D:43:B5:99:66:A7:3E"
+    }
+  ],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": [],
+  "protocolHandlers": [],
+  "fileHandlers": [],
+  "launchHandlerClientMode": "",
+  "displayOverride": [],
+  "appVersion": "1.0.0"
+}
