@@ -83,7 +83,14 @@ Q.initCampaignVR = async () => {
   room.add(station);
   // Invisible hit surface. The live 3D board (gems, frame, pop-ups) is drawn on top of it at room scale.
   const board = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ visible: false }));
-  station.add(board);
+  const boardRoot = new T.Group();           // tilts flat for table mode
+  boardRoot.add(board);
+  // Pop-up windows float in front of the board (popups.js depth); they get their own hit surface.
+  const POP_Z = 200;
+  const popupSurface = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ visible: false }));
+  boardRoot.add(popupSurface);
+  station.add(boardRoot);
+  let tableMode = false;
   // Pop-up puzzle: the board rises out of the floor or table and can be resized.
   let zoom = 1, popStart = 0, popLevel = null, tray = null;
   const ZOOM_MIN = 0.6, ZOOM_MAX = 1.6;
@@ -117,7 +124,7 @@ Q.initCampaignVR = async () => {
     station.add(mesh);
     return { mesh, canvas, texture, context: canvas.getContext('2d') };
   };
-  const hud = makePanel(2.25, 0.20, 1024, 96);
+  const hud = makePanel(1.6, 0.20, 1024, 128);
   const home = makePanel(0.9, 0.22, 512, 128);
   const draw = ({ canvas, context: g, texture }, title, subtitle) => {
     const { width, height } = canvas;
@@ -137,11 +144,12 @@ Q.initCampaignVR = async () => {
     ['Trident', 'btTrident', 'cTrident'], ['Amulet', 'btAmulet', 'cAmulet'],
     ['Tools', 'btTools'], ['Pearl Shop', 'btShop', 'cChest'],
     ['Help', 'bHelp'], ['Pause', 'bPause'], ['Sound', 'bSound'], ['Reposition'],
-    ['Bigger board', null, null, 'bigger'], ['Smaller board', null, null, 'smaller']
+    ['Bigger board', null, null, 'bigger'], ['Smaller board', null, null, 'smaller'],
+    ['Table mode', null, null, 'table']
   ].map(([label, id, count, act]) => ({
     label, id, count, act, ...makePanel(0.49, 0.19, 384, 128), previous: ''
   }));
-  const arStats = makePanel(2.07, 0.14, 1024, 72);
+  const arStats = makePanel(1.6, 0.14, 1024, 90);
   const janiceLabel = makePanel(0.55, 0.14, 512, 128);
   const janiceGuide = new T.Group();
   const tipPanel = makePanel(0.82, 0.25, 656, 200);
@@ -230,13 +238,15 @@ Q.initCampaignVR = async () => {
     intersections.length = 0;
     const candidates = profile.open ? [profile.mesh, home.mesh, ...guideTargets] :
       [...(isAR() ? arTargets : vrTargets), ...guideTargets, ...(portrait.visible ? [portrait] : [])];
-    ray.intersectObjects(candidates, false, intersections);
+    if (Pop.open) candidates.push(popupSurface);
+    ray.intersectObjects(candidates.filter(o => !(Pop.open && o === board)), false, intersections);
     return intersections[0];
   }
   function selectHit(hit) {
     if (!hit) return;
     if (hit.object === home.mesh) { requestHome(); return; }
     if (hit.object === profile.mesh) { profile.select(hit.uv); return; }
+    if (hit.object === popupSurface) { const { x, y } = boardPoint(hit); Pop.pointerDown(x, y); return; }
     if (hit.object !== board) {
       if (Pop.open) return;
       if (hit.object === tipPanel.mesh) { U.guideTip(); return; }
@@ -249,6 +259,7 @@ Q.initCampaignVR = async () => {
       if (control?.id) byId(control.id).click();
       else if (control?.act === 'bigger') setZoom(zoom + 0.15);
       else if (control?.act === 'smaller') setZoom(zoom - 0.15);
+      else if (control?.act === 'table') { tableMode = !tableMode; popStart = performance.now(); }
       else if (control) { placeOnSurface = hasSurface; placed = false; }
       return;
     }
@@ -258,6 +269,7 @@ Q.initCampaignVR = async () => {
   }
   function arSelect(event) {
     if (!placed || returning || !session) return;
+    if (event.inputSource.targetRayMode === 'tracked-pointer') return;   // controllers/hands: own handlers
     const reference = renderer.xr.getReferenceSpace();
     const pose = reference && event.frame.getPose(event.inputSource.targetRaySpace, reference);
     if (!pose) return;
@@ -294,14 +306,272 @@ Q.initCampaignVR = async () => {
     }));
     outline.visible = false;
     outline.renderOrder = 5;
-    station.add(outline);
+    boardRoot.add(outline);
     controllers.push({ controller, beam, outline });
     controller.addEventListener('connected', e => { beam.visible = e.data.targetRayMode === 'tracked-pointer'; });
     controller.addEventListener('disconnected', () => { beam.visible = false; outline.visible = false; });
-    controller.addEventListener('selectstart', () => {
-      if (placed && !returning && session && !isAR()) selectHit(aim(controller));
+    // Point and pull the trigger (or pinch at a distance): tap two gems, or hold and drag one onto its neighbour.
+    controller.addEventListener('selectstart', e => {
+      if (!placed || returning || !session) return;
+      const source = e.data;
+      if (source?.hand && handNear(source.handedness)) return;   // close-up hands poke and grab instead
+      const hit = aim(controller);
+      if (hit?.object === board && !profile.open && !Pop.open) {
+        const { x, y } = boardPoint(hit);
+        if (Pop.open) { Pop.pointerDown(x, y); return; }
+        if (!B.canPlay() || !B.cellAt(x, y)) return;
+        B.down(x, y);
+        drags.set(controller, { x, y });
+        return;
+      }
+      selectHit(hit);
+    });
+    controller.addEventListener('selectend', () => {
+      const drag = drags.get(controller);
+      if (!drag) return;
+      drags.delete(controller);
+      B.up(drag.x, drag.y);
     });
   }
+  const drags = new Map();
+
+  /* ---------- Hands: reach out and touch or grab the gems ---------- */
+  const handPos = new T.Vector3(), thumbPos = new T.Vector3(), local = new T.Vector3();
+  const pokeRay = new T.Raycaster(), boardNormal = new T.Vector3(), worldQuat = new T.Quaternion();
+  const tipMaterial = new T.MeshBasicMaterial({ color: 0xffefac, transparent: true, opacity: 0.9, toneMapped: false });
+  const hands = [0, 1].map(i => {
+    const hand = renderer.xr.getHand(i);
+    room.add(hand);
+    const tip = new T.Mesh(new T.SphereGeometry(0.008, 12, 8), tipMaterial);
+    tip.visible = false;
+    room.add(tip);
+    const outline = new T.LineLoop(outlineShape, new T.LineBasicMaterial({ color: 0x9ff6ff, depthTest: false, toneMapped: false }));
+    outline.visible = false; outline.renderOrder = 6;
+    boardRoot.add(outline);
+    const h = { hand, tip, outline, handedness: '', near: false, touch: null, grab: null, panelPoked: false };
+    hand.addEventListener('connected', e => { h.handedness = e.data?.handedness || ''; });
+    hand.addEventListener('disconnected', () => { release(h); tip.visible = false; outline.visible = false; h.near = false; });
+    return h;
+  });
+  function handNear(handedness) { return hands.some(h => h.handedness === handedness && h.near); }
+  function release(h) {
+    const held = h.touch || h.grab;
+    h.touch = h.grab = null;
+    if (held && !held.popup) B.up(held.x, held.y);
+  }
+  // Board-plane coordinates of a world point: screen pixels plus height above the board in metres.
+  function onBoard(point) {
+    local.copy(point);
+    board.worldToLocal(local);
+    return { x: (local.x + 0.5) * S.W, y: (0.5 - local.y) * S.H, z: local.z, inside: Math.abs(local.x) <= 0.5 && Math.abs(local.y) <= 0.5 };
+  }
+  function press(h, kind, p) {
+    if (Pop.open) { Pop.pointerDown(p.x, p.y); h[kind] = { x: p.x, y: p.y, popup: true }; return; }
+    if (!B.canPlay() || !B.cellAt(p.x, p.y)) return;
+    B.down(p.x, p.y);
+    h[kind] = { x: p.x, y: p.y };
+    pulse(0.25, 25);
+  }
+  function updateHands(mPerPx) {
+    const gemTop = B.cs * mPerPx * 0.5;                       // fingertip "touches" the top of the gems
+    boardRoot.getWorldQuaternion(worldQuat);
+    boardNormal.set(0, 0, 1).applyQuaternion(worldQuat);
+    for (const h of hands) {
+      const tipJoint = h.hand.joints?.['index-finger-tip'], thumbJoint = h.hand.joints?.['thumb-tip'];
+      if (!tipJoint || !tipJoint.visible) { if (h.touch || h.grab) release(h); h.tip.visible = false; h.outline.visible = false; h.near = false; continue; }
+      tipJoint.getWorldPosition(handPos);
+      h.tip.position.copy(handPos); h.tip.visible = true;
+      const p = onBoard(handPos);
+      h.near = p.inside && p.z > -0.1 && p.z < 0.25;
+      if (profile.open) { if (h.touch || h.grab) release(h); continue; }
+      if (Pop.open) {
+        if (h.touch && !h.touch.popup) release(h);
+        local.copy(handPos); popupSurface.worldToLocal(local);
+        const onPopup = Math.abs(local.x) <= 0.5 && Math.abs(local.y) <= 0.5 && local.z < 0.02 && local.z > -0.15;
+        if (onPopup && !h.touch) { h.touch = { popup: true }; Pop.pointerDown((local.x + 0.5) * S.W, (0.5 - local.y) * S.H); pulse(0.3, 30); }
+        else if (!onPopup && local.z > 0.04) h.touch = null;
+        h.outline.visible = false;
+        continue;
+      }
+
+      // Pinch (thumb + index) near the board grabs a gem; move your hand to drag it onto a neighbour.
+      let pinching = false;
+      if (thumbJoint?.visible) {
+        thumbJoint.getWorldPosition(thumbPos);
+        pinching = thumbPos.distanceTo(handPos) < (h.grab ? 0.035 : 0.022);
+      }
+      if (pinching && !h.grab && !h.touch && h.near) {
+        thumbPos.lerp(handPos, 0.5);
+        const q = onBoard(thumbPos);
+        if (q.inside) press(h, 'grab', q);
+      } else if (h.grab && pinching) {
+        thumbPos.lerp(handPos, 0.5);
+        const q = onBoard(thumbPos);
+        h.grab.x = q.x; h.grab.y = q.y;
+        if (!h.grab.popup) B.move(q.x, q.y);
+      } else if (h.grab && !pinching) release(h);
+
+      // Poke: push your fingertip into a gem, slide it to swap, lift it to let go.
+      if (!h.grab) {
+        const touching = p.inside && p.z < (h.touch ? gemTop + 0.02 : gemTop) && p.z > -0.12;
+        if (touching && !h.touch) press(h, 'touch', p);
+        else if (touching && h.touch) { h.touch.x = p.x; h.touch.y = p.y; if (!h.touch.popup) B.move(p.x, p.y); }
+        else if (!touching && h.touch) release(h);
+      }
+
+      // Hover outline on the gem under the fingertip.
+      const cell = h.near && B.canPlay() ? B.cellAt(p.x, p.y) : null;
+      h.outline.visible = !!cell;
+      if (cell) {
+        h.outline.position.set(board.position.x + (B.cx(cell.c) / S.W - 0.5) * board.scale.x,
+          board.position.y + (0.5 - B.cy(cell.r, cell.c) / S.H) * board.scale.y, 0.03);
+        h.outline.scale.set(B.cs / S.W * board.scale.x, B.cs / S.H * board.scale.y, 1);
+      }
+
+      // Poke the floating buttons and panels with a fingertip too.
+      if (!h.near) {
+        pokeRay.set(local.copy(handPos).addScaledVector(boardNormal, 0.03), boardNormal.clone().negate());
+        pokeRay.far = 0.05;
+        const hits = pokeRay.intersectObjects(profile.open ? [profile.mesh, home.mesh] :
+          [...(isAR() ? arTargets : vrTargets)].filter(o => o !== board && o.visible), false);
+        if (hits[0] && !h.panelPoked) { h.panelPoked = true; selectHit(hits[0]); pulse(0.3, 30); }
+        else if (!hits[0]) h.panelPoked = false;
+      }
+    }
+  }
+
+  /* ---------- Haptics ---------- */
+  function pulse(strength, ms) {
+    for (const source of session?.inputSources || []) {
+      const actuator = source.gamepad?.hapticActuators?.[0];
+      try { actuator?.pulse?.(strength, ms); } catch {}
+      try { source.gamepad?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strength, weakMagnitude: strength }); } catch {}
+    }
+  }
+
+  /* ---------- Match bursts that fly into your room and splash light on the real walls ---------- */
+  const fx = [], fxQueue = [], sparkMats = new Map(), splashMats = new Map();
+  const splashGeo = new T.PlaneGeometry(1, 1);
+  const flash = new T.PointLight(0xffffff, 0, 5, 1.5);
+  station.add(flash);
+  const sparkMat = color => {
+    if (!sparkMats.has(color)) sparkMats.set(color, new T.SpriteMaterial({ map: S.glowTex, color, transparent: true,
+      blending: T.AdditiveBlending, depthWrite: false, toneMapped: false }));
+    return sparkMats.get(color);
+  };
+  const splashMat = color => {
+    if (!splashMats.has(color)) splashMats.set(color, new T.MeshBasicMaterial({ map: S.glowTex, color, transparent: true,
+      blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, side: T.DoubleSide }));
+    return splashMats.get(color).clone();
+  };
+  const realShards = S.shards;
+  S.shards = (x, y, z, t, cs, n, clock) => {
+    realShards(x, y, z, t, cs, n, clock);
+    if (session && fxQueue.length < 40) fxQueue.push({ x, y, z, t });
+  };
+  let planes = [];
+  const planeMatrix = new T.Matrix4(), planeInverse = new T.Matrix4();
+  function readPlanes(frame, reference) {
+    planes = [];
+    if (!frame.detectedPlanes || !reference) return;
+    frame.detectedPlanes.forEach(plane => {
+      const pose = frame.getPose(plane.planeSpace, reference);
+      if (!pose) return;
+      const matrix = new T.Matrix4().fromArray(pose.transform.matrix);
+      planes.push({ matrix, inverse: matrix.clone().invert(), polygon: plane.polygon });
+    });
+  }
+  const insidePolygon = (px, pz, poly) => {
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const a = poly[i], b = poly[j];
+      if ((a.z > pz) !== (b.z > pz) && px < (b.x - a.x) * (pz - a.z) / (b.z - a.z) + a.x) inside = !inside;
+    }
+    return inside;
+  };
+  const rayO = new T.Vector3(), rayD = new T.Vector3(), hitP = new T.Vector3();
+  // First real surface (wall, floor, table) along a straight path, from the headset's room scan.
+  function surfaceHit(start, dir, maxDist) {
+    let best = null;
+    for (const plane of planes) {
+      rayO.copy(start).applyMatrix4(plane.inverse);
+      // Velocity per second in plane space (planes are rigid, so lengths are kept).
+      rayD.copy(dir).transformDirection(plane.inverse).multiplyScalar(dir.length());
+      if (Math.abs(rayD.y) < 1e-4) continue;
+      const tt = -rayO.y / rayD.y;
+      if (!(tt > 0.15 && tt < maxDist)) continue;
+      hitP.copy(rayO).addScaledVector(rayD, tt);
+      if (!insidePolygon(hitP.x, hitP.z, plane.polygon)) continue;
+      if (!best || tt < best.t) {
+        const normal = new T.Vector3(0, 1, 0).transformDirection(plane.matrix);
+        best = { t: tt, point: hitP.clone().applyMatrix4(plane.matrix), normal };
+      }
+    }
+    return best;
+  }
+  const up = new T.Vector3(0, 1, 0), side = new T.Vector3(), burstPos = new T.Vector3();
+  function spawnBursts(matrix) {
+    if (!fxQueue.length) return;
+    const count = fxQueue.length;
+    pulse(Math.min(1, 0.25 + count * 0.05), 35 + Math.min(count, 10) * 6);
+    side.set(1, 0, 0).applyQuaternion(worldQuat);
+    let lastColor = 0xffffff;
+    for (const e of fxQueue.splice(0)) {
+      const color = Q.HEX[e.t] ?? 0xffe28a;
+      lastColor = color;
+      burstPos.set(e.x, e.y, e.z).applyMatrix4(matrix);
+      for (let i = 0; i < 4 && fx.length < 260; i++) {
+        // Out of the board, up and sideways into the room.
+        const vel = boardNormal.clone().multiplyScalar(0.6 + Math.random() * 1.4)
+          .addScaledVector(side, (Math.random() - 0.5) * 4.2)
+          .addScaledVector(up, 0.6 + Math.random() * 1.8);
+        const sprite = new T.Sprite(sparkMat(color));
+        sprite.position.copy(burstPos);
+        sprite.scale.setScalar(0.05 + Math.random() * 0.05);
+        room.add(sprite);
+        const hit = planes.length ? surfaceHit(burstPos, vel, 1.4) : null;   // seconds of straight flight
+        fx.push({ sprite, vel, age: 0, life: hit ? hit.t : 1.3, hit, color, size: sprite.scale.x });
+      }
+    }
+    flash.color.setHex(lastColor);
+    flash.intensity = Math.min(9, 3 + count * 0.5);
+  }
+  function updateFx(dt) {
+    flash.intensity *= Math.pow(0.02, dt);
+    for (let i = fx.length - 1; i >= 0; i--) {
+      const f = fx[i];
+      f.age += dt;
+      if (f.splash) {
+        const k = f.age / f.life;
+        f.splash.scale.setScalar(0.15 + 0.85 * Math.min(1, k * 3) * f.size);
+        f.splash.material.opacity = 0.95 * (1 - k);
+        if (k >= 1) { room.remove(f.splash); f.splash.material.dispose(); fx.splice(i, 1); }
+        continue;
+      }
+      if (!f.hit) f.vel.y -= 1.6 * dt;                       // light gravity for sparks that don't reach a wall
+      f.sprite.position.addScaledVector(f.vel, dt);
+      f.sprite.material.opacity = 1;
+      f.sprite.scale.setScalar(f.size * (1 - 0.5 * f.age / f.life));
+      if (f.age < f.life) continue;
+      room.remove(f.sprite);
+      if (f.hit) {
+        // Splash of colored light where the spark meets your real wall, floor or table.
+        const splash = new T.Mesh(splashGeo, splashMat(f.color));
+        splash.position.copy(f.hit.point).addScaledVector(f.hit.normal, 0.01);
+        splash.lookAt(local.copy(splash.position).add(f.hit.normal));
+        room.add(splash);
+        fx[i] = { splash, age: 0, life: 1.4, size: 0.35 + Math.random() * 0.45 };
+      } else fx.splice(i, 1);
+    }
+  }
+  function clearFx() {
+    for (const f of fx) room.remove(f.sprite || f.splash);
+    fx.length = 0; fxQueue.length = 0; flash.intensity = 0;
+    hands.forEach(h => { if (h.touch || h.grab) release(h); h.near = false; });
+    drags.clear();
+  }
+  let lastTime = 0;
+  Q.mrDebug = { table: on => { tableMode = !!on; }, fx: () => fx.length, planes: () => planes.length, zoom: v => setZoom(v) };
 
   Q.renderCampaignVR = frame => {
     if (!frame || !session) {
@@ -361,23 +631,32 @@ Q.initCampaignVR = async () => {
     const mPerPx = height / boardPxH, boardWidth = boardPxW * mPerPx;
     board.scale.set(S.W * mPerPx, S.H * mPerPx, 1);           // hit surface still spans the full game view
     board.position.set(-boardCx * mPerPx, -boardCy * mPerPx, 0);
-    hud.mesh.position.set(0, height / 2 + 0.12, 0.01);
-    home.mesh.position.set(0, -height / 2 - (isAR() ? 0.80 : 0.14), 0.01);
-    janiceGuide.position.set(Math.max(0.79, boardWidth / 2 + 0.36), -height * 0.20, 0.045);
+    const popK = S.zk(POP_Z);
+    popupSurface.scale.set(S.W * popK * mPerPx, S.H * popK * mPerPx, 1);
+    popupSurface.position.set(-boardCx * mPerPx, -boardCy * mPerPx, POP_Z * mPerPx + 0.02);
+    // Table mode lays the board nearly flat, low and closer to you, like a puzzle on the coffee table.
+    if (tableMode) { boardRoot.position.set(0, -0.42, 0.34); boardRoot.rotation.x = -1.15; }
+    else { boardRoot.position.set(0, 0, 0); boardRoot.rotation.x = 0; }
+    const top = tableMode ? 0.5 : height / 2;          // upright panels sit above the board area
+    hud.mesh.position.set(0, top + 0.12, 0.01);
+    home.mesh.position.set(0, tableMode ? top + 0.52 : -height / 2 - (isAR() ? 0.80 : 0.14), 0.01);
+    janiceGuide.position.set(Math.max(1.22, boardWidth / 2 + 0.45), tableMode ? -0.25 : -height * 0.20, 0.045);
     janiceLabel.mesh.position.set(0, -0.10, 0.02);
     tipPanel.mesh.visible = !profile.open;
     drawTip(U.guideCaption || '');
     if (isAR()) {
-      arStats.mesh.position.set(0, height / 2 + 0.31, 0.01);
+      arStats.mesh.position.set(0, top + 0.31, 0.01);
       const stats = `Pearls ${byId('sPearls').textContent}   ·   Stars ${byId('sStars').textContent}   ·   ${byId('sRank').textContent}`;
       if (stats !== statsText) { draw(arStats, stats); statsText = stats; }
       arControls.forEach((control, i) => {
-        control.mesh.position.set((i % 4 - 1.5) * 0.52, -height / 2 - 0.13 - Math.floor(i / 4) * 0.21, 0.01);
+        const row = Math.floor(i / 4);
+        control.mesh.position.set((i % 4 - 1.5) * 0.52, tableMode ? 0.36 - row * 0.21 : -height / 2 - 0.13 - row * 0.21, 0.01);
         let label = control.label;
         if (control.count) label += ' ' + byId(control.count).textContent;
         if (control.id === 'bSound') label += Snd.on ? ' On' : ' Off';
         if ((control.id === 'btTrident' && B.armed === 'trident') || (control.id === 'btAmulet' && B.armed === 'amulet')) label = '✓ ' + label;
-        const subtitle = control.act ? `${Math.round(zoom * 100)}%` : control.id ? '' : (hasSurface ? 'Place above surface' : 'Center in front');
+        if (control.act === 'table') label = tableMode ? 'Stand board up' : 'Lay on table';
+        const subtitle = control.act === 'table' ? '' : control.act ? `${Math.round(zoom * 100)}%` : control.id ? '' : (hasSurface ? 'Place above surface' : 'Center in front');
         const text = label + subtitle;
         if (text !== control.previous) { draw(control, label, subtitle); control.previous = text; }
       });
@@ -396,7 +675,7 @@ Q.initCampaignVR = async () => {
     const pop = Q.Ease.outBack(Math.min(1, (performance.now() - popStart) / 800));
     const k = mPerPx * (0.2 + 0.8 * pop);                       // metres per screen pixel
     liftMatrix.makeTranslation(0, (pop - 1) * height * 0.75, 0.02);
-    boardMatrix.multiplyMatrices(station.matrixWorld, liftMatrix.multiply(scaleMatrix.makeScale(k, k, k)))
+    boardMatrix.multiplyMatrices(boardRoot.matrixWorld, liftMatrix.multiply(scaleMatrix.makeScale(k, k, k)))
       .multiply(centerMatrix.makeTranslation(-boardCx, -boardCy, 0));
     S.scene.matrixAutoUpdate = false;
     S.scene.matrix.copy(boardMatrix);
@@ -407,6 +686,19 @@ Q.initCampaignVR = async () => {
       tray.visible = B.visible;
       tray.scale.z = B.cs * 0.55;
       tray.position.z = -B.cs * 0.29;
+    }
+    const now = performance.now(), dt = lastTime ? Math.min(0.1, (now - lastTime) / 1000) : 0;
+    lastTime = now;
+    readPlanes(frame, reference);
+    updateHands(mPerPx);
+    spawnBursts(boardMatrix);
+    updateFx(dt);
+    for (const [controller, drag] of drags) {
+      const hit = aim(controller);
+      if (hit?.object !== board) continue;
+      const p = boardPoint(hit);
+      drag.x = p.x; drag.y = p.y;
+      B.move(p.x, p.y);
     }
     for (const { controller, beam, outline } of controllers) {
       outline.visible = false;
@@ -451,7 +743,9 @@ Q.initCampaignVR = async () => {
       opening = true; button.disabled = true; Snd.unlock();
       let requested;
       try {
-        requested = await xr.requestSession(sessionMode, ar ? { optionalFeatures: ['hit-test'] } : undefined);
+        requested = await xr.requestSession(sessionMode, {
+          optionalFeatures: ar ? ['hit-test', 'hand-tracking', 'plane-detection'] : ['hand-tracking']
+        });
         session = requested; mode = sessionMode; placed = false; returning = false;
         hasSurface = false; placeOnSurface = false;
         reef.visible = !ar;
@@ -468,6 +762,7 @@ Q.initCampaignVR = async () => {
           hitSource?.cancel();
           hitSource = null;
           session = null;
+          clearFx(); lastTime = 0;
           resetBoard3D();
           if (returning) mapPending = true;
         }, { once: true });
