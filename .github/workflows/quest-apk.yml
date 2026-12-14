@@ -58,8 +58,17 @@ jobs:
         run: |
           mkdir -p build
           cp quest-release/android/twa-manifest.json build/
+          KEYSTORE_PASSWORD=$(printf '%s' "$KEYSTORE_PASSWORD" | tr -d ' \r\n\t')
           if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > build/android.keystore
+            # Ignore spaces and line breaks that copying (especially on a phone) can add.
+            printf '%s' "$KEYSTORE_B64" | tr -d ' \r\n\t' | base64 -d > build/android.keystore \
+              || { echo "::error::QOS_KEYSTORE_BASE64 is not valid base64. Paste the Secret 2 line again, all of it."; exit 1; }
+            FP=$(keytool -list -v -keystore build/android.keystore -storepass "$KEYSTORE_PASSWORD" -alias queenoftheseas 2>/dev/null | grep -m1 "SHA256:" | awk '{print $2}') \
+              || true
+            if [ -z "$FP" ]; then echo "::error::Could not open the key. Check QOS_KEYSTORE_PASSWORD (Secret 1) and that QOS_KEYSTORE_BASE64 was pasted in full."; exit 1; fi
+            EXPECTED=$(node -p "require('./quest-release/android/twa-manifest.json').fingerprints[0].value")
+            if [ "$FP" != "$EXPECTED" ]; then echo "::error::This is not the Queen of the Seas release key (fingerprint $FP)."; exit 1; fi
+            echo "Release key OK: $FP"
             echo "BUBBLEWRAP_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
             echo "BUBBLEWRAP_KEY_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
             echo "SIGNING=release" >> "$GITHUB_ENV"
