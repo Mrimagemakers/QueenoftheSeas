@@ -1,5 +1,7 @@
 # Queen of the Seas: SideQuest release kit
 
+**Listing:** https://sidequestvr.com/app/65545 (App Studio: https://sidequestvr.com/app-studio/apps/65545/listing). Created Dec 14, 2026 as a draft with listing, media, APK download and links filled in.
+
 Everything needed to put Queen of the Seas on SideQuest (sidequestvr.com). Assets are in `quest-release/sidequest/`.
 
 ## 1. One-time setup: the signing key (GitHub secrets)
