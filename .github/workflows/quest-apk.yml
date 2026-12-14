@@ -7,6 +7,7 @@
 #   QOS_KEYSTORE_BASE64    the release signing key, base64 text
 #   QOS_KEYSTORE_PASSWORD  its password
 # Without them it still builds, with a throwaway test key, as a downloadable artifact only.
+# Release key secrets added Dec 13, 2026.
 name: Build Quest APK
 
 on:
