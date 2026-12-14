@@ -175,6 +175,23 @@ Q.totalStars = () => { let t = 0; for (const k in P.stars) t += P.stars[k]; retu
 const emit = () => Q.progress.listeners.forEach(f => { try { f(P); } catch (e) { console.error(e); } });
 Q.onProgress = (f) => Q.progress.listeners.push(f);
 
+// Progress saved before the game left the Mindblown service lives under another key in this
+// browser. Pick the furthest-along save found so returning players keep their expeditions.
+function findOlderSave() {
+  let best = null;
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key || key === 'qos_progress') continue;
+      let data;
+      try { data = JSON.parse(localStorage.getItem(key)); } catch (e) { continue; }
+      for (const v of [data, data?.value, data?.data, data?.value?.value]) {
+        if (v && typeof v === 'object' && typeof v.unlocked === 'number' && (!best || v.unlocked > best.unlocked)) best = v;
+      }
+    }
+  } catch (e) {}
+  return best;
+}
 let loading = null;
 Q.loadProgress = async () => {
   if (loading) return loading;
@@ -185,6 +202,7 @@ Q.loadProgress = async () => {
       catch (e) { Q.progress.loadError = e?.reason || 'error'; }
     } else {
       try { const raw = localStorage.getItem('qos_progress'); if (raw) value = JSON.parse(raw); } catch (e) {}
+      if (!value && (value = findOlderSave())) Q.progress.pending = true;   // keep it under the new name
     }
     apply(value, true);
     Q.progress.ready = true; Q.progress.scope = scope;

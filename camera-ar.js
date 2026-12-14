@@ -98,8 +98,7 @@ const applyGyro = camera => {
 let exporter;
 async function quickLook(object, name = 'model') {
   if (!exporter) {
-    exporter = import('https://cdn.jsdelivr.net/npm/three@0.185.1/examples/jsm/exporters/USDZExporter.js')
-      .then(({ USDZExporter }) => new USDZExporter());
+    exporter = Promise.resolve(new T.USDZExporter());
   }
   const ex = await exporter;
   const data = ex.parseAsync ? await ex.parseAsync(object) : await ex.parse(object);

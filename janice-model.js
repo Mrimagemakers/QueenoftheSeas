@@ -6,8 +6,7 @@ const modelUrl = new URL('assets/janice-xr.glb', document.currentScript.src).hre
 let pending;
 window.loadJaniceModel = async height => {
   if (!pending) {
-    pending = import('https://cdn.jsdelivr.net/npm/three@0.185.1/examples/jsm/loaders/GLTFLoader.js')
-      .then(({ GLTFLoader }) => new GLTFLoader().loadAsync(modelUrl))
+    pending = new T.GLTFLoader().loadAsync(modelUrl)
       .then(({ scene }) => scene)
       .catch(error => { pending = null; throw error; });
   }
