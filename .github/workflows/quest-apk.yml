@@ -61,8 +61,35 @@ jobs:
           KEYSTORE_PASSWORD=$(printf '%s' "$KEYSTORE_PASSWORD" | tr -d ' \r\n\t')
           if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
             # Ignore spaces and line breaks that copying (especially on a phone) can add.
-            printf '%s' "$KEYSTORE_B64" | tr -d ' \r\n\t' | base64 -d > build/android.keystore \
-              || { echo "::error::QOS_KEYSTORE_BASE64 is not valid base64. Paste the Secret 2 line again, all of it."; exit 1; }
+            # The key secret may carry spaces, line breaks, quotes or words copied along with it (easy to do on a
+            # phone). Try readings of it, longest first, and keep the one that opens with the password.
+            printf '%s' "$KEYSTORE_B64" | python3 -c "
+          import re, sys
+          words = [w.strip('\"\'.,;:()') for w in sys.stdin.read().split()]
+          ok = [bool(re.fullmatch(r'[A-Za-z0-9+/=]+', w)) for w in words]
+          seen = set()
+          for i, w in enumerate(words):
+              if not (ok[i] and len(w) >= 16) or (i and ok[i-1] and len(words[i-1]) >= 16): continue
+              run = []
+              for j in range(i, len(words)):
+                  if not ok[j]: break
+                  run.append(words[j])
+              for k in range(len(run), 0, -1):
+                  c = ''.join(run[:k])
+                  if len(c) >= 200 and c not in seen: seen.add(c); print(c)
+          " > build/candidates.txt
+            FOUND=""
+            while IFS= read -r CAND; do
+              printf '%s' "$CAND" | base64 -d > build/android.keystore 2>/dev/null || continue
+              if keytool -list -keystore build/android.keystore -storepass "$KEYSTORE_PASSWORD" -alias queenoftheseas > /dev/null 2>&1; then FOUND=${#CAND}; break; fi
+            done < build/candidates.txt
+            rm -f build/candidates.txt
+            BEST=$(printf '%s' "$KEYSTORE_B64" | tr -cd 'A-Za-z0-9+/=' | wc -c)
+            if [ -z "$FOUND" ]; then
+              echo "::error::Could not open the release key ($BEST key characters received; the full key is 3680). Check that QOS_KEYSTORE_BASE64 has the whole Secret 2 line and QOS_KEYSTORE_PASSWORD matches Secret 1."
+              exit 1
+            fi
+            echo "Key text used: $FOUND characters (the full key is 3680)."
             FP=$(keytool -list -v -keystore build/android.keystore -storepass "$KEYSTORE_PASSWORD" -alias queenoftheseas 2>/dev/null | grep -m1 "SHA256:" | awk '{print $2}') \
               || true
             if [ -z "$FP" ]; then echo "::error::Could not open the key. Check QOS_KEYSTORE_PASSWORD (Secret 1) and that QOS_KEYSTORE_BASE64 was pasted in full."; exit 1; fi
