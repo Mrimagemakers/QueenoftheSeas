@@ -249,7 +249,7 @@ const Snd = Q.Snd = {
   ctx: null, buf: {}, raw: {}, master: null, sfx: null, mus: null, musicSrc: null, on: true, voices: {}, listeners: [],
   prefetch() {
     for (const n of SFX) this.raw[n] = fetch('sfx/' + n + '.mp3').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null);
-    this.raw.music = fetch('sfx/music.m4a').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null);
+    this.raw.music = fetch('sfx/music.m4a?v=theme-2').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null);
     if (mb?.sound) { this.on = !!mb.sound.on; mb.sound.onchange?.((v) => { this.on = !!v; this.apply(); this.listeners.forEach(f => f(this.on)); }); }
   },
   unlock() {
