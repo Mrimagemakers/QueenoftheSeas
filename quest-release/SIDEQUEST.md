@@ -84,6 +84,7 @@ Or use SideQuest's **GitHub Releases** option with the repo `Mrimagemakers/Queen
 | sq-banner.png | Older-style wide banner (key content in the middle 500×300) | 2048×370 |
 | sq-icon.png | Listing icon | 580×470 |
 | sq-feature.png | Optional free homepage feature request | 2048×500 |
+| trailer.mp4 | 45.7 s trailer, 1920×1080, original music (for YouTube, then the listing's Trailer URL) | 1920×1080 |
 | screenshot-vr-table.jpg | Table mode with match sparks and Janice | 1920×1080 |
 | screenshot-vr-reef.jpg | Upright 3D board in the VR reef | 1920×1080 |
 | screenshot-board.jpg | Expedition in the flat-screen view | 1920×1080 |

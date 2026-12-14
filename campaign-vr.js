@@ -571,7 +571,8 @@ Q.initCampaignVR = async () => {
     drags.clear();
   }
   let lastTime = 0;
-  Q.mrDebug = { table: on => { tableMode = !!on; }, fx: () => fx.length, planes: () => planes.length, zoom: v => setZoom(v) };
+  let cinematic = false;   // trailer filming: hide panels, beams and pointers
+  Q.mrDebug = { cinematic: on => { cinematic = !!on; }, table: on => { tableMode = !!on; }, fx: () => fx.length, planes: () => planes.length, zoom: v => setZoom(v) };
 
   Q.renderCampaignVR = frame => {
     if (!frame || !session) {
@@ -715,6 +716,10 @@ Q.initCampaignVR = async () => {
       );
       outline.scale.set(B.cs / S.W * board.scale.x, B.cs / S.H * board.scale.y, 1);
       outline.visible = true;
+    }
+    if (cinematic) {
+      for (const m of [hud.mesh, arStats.mesh, home.mesh, tipPanel.mesh, janiceLabel.mesh, janiceLog.mesh, ...arControls.map(c => c.mesh)]) m.visible = false;
+      for (const c of controllers) { c.beam.visible = false; c.outline.visible = false; }
     }
     const alpha = renderer.getClearAlpha(), autoClear = renderer.autoClear;
     if (isAR()) renderer.setClearAlpha(0);
