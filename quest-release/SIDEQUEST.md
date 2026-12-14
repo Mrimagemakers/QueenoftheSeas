@@ -76,7 +76,10 @@ Or use SideQuest's **GitHub Releases** option with the repo `Mrimagemakers/Queen
 
 | File | Use | Size |
 |---|---|---|
-| sq-banner.png | Listing banner (key content in the middle 500×300) | 2048×370 |
+| sq-banner-16x9.png | Listing banner (current SideQuest App Studio) | 1920×1080 |
+| sq-icon-square.png | App icon (current App Studio, square) | 1024×1024 |
+| sq-title.png | Title image, transparent PNG | 1600×277 |
+| sq-banner.png | Older-style wide banner (key content in the middle 500×300) | 2048×370 |
 | sq-icon.png | Listing icon | 580×470 |
 | sq-feature.png | Optional free homepage feature request | 2048×500 |
 | screenshot-vr-table.jpg | Table mode with match sparks and Janice | 1920×1080 |
