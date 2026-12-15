@@ -36,15 +36,16 @@ xrProfile.mesh.position.set(0, 0.06, 0.67);
 const turnLeft = byId('janice-left'), turnRight = byId('janice-right');
 turnLeft.onclick = () => window.JaniceProfile.rotate(janice, 1);
 turnRight.onclick = () => window.JaniceProfile.rotate(janice, -1);
-void window.loadJaniceModel(1.52).then(guide => {
+void window.loadJaniceModel(1.52, { mode: 'swim' }).then(guide => {
   janice = guide;
-  guide.position.set(1.55, -1.24, -1.02);
+  guide.position.set(1.35, -0.9, -0.85);    // floating above the rocks so her swimming shows
   guide.rotation.y = -0.16;
   reef.add(guide);
   turnLeft.disabled = turnRight.disabled = false;
   guide.traverse(node => {
     if (node.isMesh) { node.userData.action = 'guide'; guideTargets.push(node); }
   });
+  setTimeout(() => guide.userData.janice?.greet(), 900);    // she waves hello as the dive opens
   setTimeout(prepareQuickLook, 4000);
 }).catch(error => console.warn('Janice 3D guide unavailable', error));
 const fog = new T.FogExp2(0x041d31, 0.105);
@@ -255,6 +256,7 @@ function select() {
   if (hit.object === xrProfile.mesh) { xrProfile.select(hit.uv); return; }
   const { action, index } = hit.object.userData;
   if (action === 'guide') {
+    janice?.userData.janice?.wave();
     if (session) xrProfile.show(!xrProfile.open);
     else bioButton.click();
     return;
@@ -269,14 +271,17 @@ function select() {
   if (action === 'next' && dive.complete) { reset(); return; }
   const penalty = dive.penalty;
   if (!R.select(dive, action, index)) return;
+  const guide = janice?.userData.janice;
   if (action === 'next') {
     noticeUntil = 0;
     placeTargets();
-    if (dive.complete) saveBest();
+    if (dive.complete) { saveBest(); guide?.cheer(); }
   } else if (penalty !== dive.penalty) {
+    guide?.react('worried');
     notice = action === 'patrol' ? 'Patrol hit · +3 seconds' : 'Wrong seal · +2 seconds';
     noticeUntil = performance.now() + 1400;
   } else if (action === 'pearl') {
+    guide?.cheer();
     notice = 'Bonus pearl recovered';
     noticeUntil = performance.now() + 1100;
   }
@@ -319,7 +324,7 @@ async function prepareQuickLook() {
   const C = window.CameraAR, link = byId('janice-room');
   if (!C?.quickLookSupported || !link) return;
   try {
-    const model = await window.loadJaniceModel(1.6);
+    const model = await window.loadJaniceStatic(1.6);
     const { url } = await C.quickLook(model, 'dr-janice-miller');
     link.href = url;
     link.hidden = false;
@@ -394,6 +399,7 @@ renderer.setAnimationLoop((time, frame) => {
     }
   }
   if (cameraMode) window.CameraAR.applyGyro(camera);
+  window.JaniceAnim?.update(session ? renderer.xr.getCamera() : camera);
   renderer.render(scene, camera);
 });
 function headingsChanged() {

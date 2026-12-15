@@ -224,6 +224,7 @@ Q.initCampaignVR = async () => {
       janiceModel.position.set(0, -0.005, 0.025);
       janiceGuide.add(model);
       portrait.visible = false;
+      setTimeout(() => model.userData.janice?.greet(), 700);   // a big wave hello
       model.traverse(node => {
         if (node.isMesh) {
           node.userData.janiceGuide = true;
@@ -252,6 +253,7 @@ Q.initCampaignVR = async () => {
       if (hit.object === tipPanel.mesh) { U.guideTip(); return; }
       if (hit.object === janiceLog.mesh) { byId('badge').click(); return; }
       if (hit.object === portrait || hit.object === janiceLabel.mesh || hit.object.userData.janiceGuide) {
+      janiceModel?.userData.janice?.wave();
         profile.show(!profile.open);
         return;
       }
@@ -721,6 +723,7 @@ Q.initCampaignVR = async () => {
       for (const m of [hud.mesh, arStats.mesh, home.mesh, tipPanel.mesh, janiceLabel.mesh, janiceLog.mesh, ...arControls.map(c => c.mesh)]) m.visible = false;
       for (const c of controllers) { c.beam.visible = false; c.outline.visible = false; }
     }
+    window.JaniceAnim?.update(renderer.xr.getCamera());
     const alpha = renderer.getClearAlpha(), autoClear = renderer.autoClear;
     if (isAR()) renderer.setClearAlpha(0);
     try {
@@ -756,7 +759,8 @@ Q.initCampaignVR = async () => {
         reef.visible = !ar;
         arStats.mesh.visible = true;
         profile.show(false);
-        void loadJanice();
+        if (janiceModel) setTimeout(() => janiceModel.userData.janice?.greet(), 900);
+        else void loadJanice();
         arControls.forEach(control => { control.mesh.visible = true; });
         draw(home, '‹ Back to Home');
         if (ar) requested.addEventListener('selectstart', arSelect);

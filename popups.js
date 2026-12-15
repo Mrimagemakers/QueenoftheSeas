@@ -367,7 +367,7 @@ Q.props = {
         if (t0 === null) t0 = t; const el = t - t0;
         if (!opened && el < 900) { g.rotation.z = Math.sin(el * 0.05) * 0.05 * (el / 900); }
         if (!opened && el >= 900) {
-          opened = true; g.rotation.z = 0; Q.Snd.play('chest');
+          opened = true; g.rotation.z = 0; Q.Snd.play('chest'); window.JaniceAnim?.react('chest');
           Q.ui.add(520, (e) => { hinge.rotation.x = -1.9 * e; light.intensity = 4 * e; }, { ease: E.outBack });
           const wp = new TH.Vector3();
           for (let i = 0; i < 14; i++) {

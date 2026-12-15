@@ -119,6 +119,7 @@ U.say = (text, ms = 1800, pose) => {
 };
 U.hideBubble = () => { clearTimeout(bubbleTimer); U.guideCaption = ''; $('bubble').classList.remove('show'); };
 U.janice = (pose) => {
+  window.JaniceAnim?.react(pose);          // her 3D model (headset modes) reacts too
   const f = $('janBtn'); f.classList.remove('cheer', 'worried'); void f.offsetWidth;
   if (pose === 'cheer' || pose === 'worried') f.classList.add(pose);
 };

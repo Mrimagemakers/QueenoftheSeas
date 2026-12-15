@@ -691,7 +691,7 @@ B.win = async () => {
   const L = B.level, left = B.moves, bonus = left * 150;
   Q.U.say('You did it! The sea is brighter already.', 4400, 'cheer');
   if (bonus) { await wait(300); B.addScore(bonus); S.floatText(0, S.wy(B.gy + B.cs * 4), `+${Q.fmt(bonus)} for ${left} moves left`, Math.round(B.cs * 0.5), '#ffe28a'); }
-  Snd.play('win', { vary: 0 }); Snd.duck(2.5);
+  Snd.play('win', { vary: 0 }); Snd.duck(2.5); window.JaniceAnim?.react('win');
   let stars;
   if (L.kind === 'collect') { const f = left / B.movesMax; stars = f >= 0.3 ? 3 : f >= 0.12 ? 2 : 1; }
   else stars = B.score >= L.star3 ? 3 : B.score >= L.star2 ? 2 : 1;
