@@ -32,6 +32,10 @@ B.init = () => {
   B.pieces = new TH.Group(); B.group.add(B.pieces);
   B.panelMat = new TH.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false });
   B.panel = new TH.Mesh(S.G.plane, B.panelMat); B.panel.renderOrder = -1; B.group.add(B.panel);
+  if(S.softShadows){
+    B.contact = new TH.Mesh(S.G.plane,new TH.ShadowMaterial({color:0x00132e,opacity:.32,depthWrite:false}));
+    B.contact.receiveShadow=true; B.contact.renderOrder=-.5; B.group.add(B.contact);
+  }
   B.selGlow = new TH.Sprite(new TH.SpriteMaterial({ map: S.glowTex, color: 0xffe7a0, blending: TH.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.8 }));
   B.selGlow.visible = false; B.group.add(B.selGlow);
   B.frameImg = new Image(); B.frameImg.onload = () => B.drawPanel(true); B.frameImg.src = 'assets/board_frame.webp';
@@ -54,6 +58,7 @@ B.layout = (rect) => {
   const pw = N * cs + B.border * 2, ph = rowsTall * cs + B.border * 2, z = -cs * 0.75, k = S.zk(z);
   B.panel.position.set(S.wx(B.gx + N * cs / 2) * k, S.wy(B.gy + rowsTall * cs / 2) * k, z);
   B.panel.scale.set(pw * k, ph * k, 1);
+  if(B.contact){ B.contact.position.copy(B.panel.position); B.contact.position.z+=.2; B.contact.scale.copy(B.panel.scale); }
   S.clipPlane.constant = S.wy(B.gy) + 1;
   B.drawPanel();
   for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) { const cell = B.grid[r]?.[c]; if (cell?.node) { cell.node.position.set(B.X(c), B.Y(r, c), 0); B.fit(cell); } }
