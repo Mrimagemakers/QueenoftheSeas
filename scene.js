@@ -13,16 +13,37 @@ S.init = (canvas) => {
   r.setClearAlpha(1);
   r.setPixelRatio(S.dpr);
   r.outputColorSpace = TH.SRGBColorSpace;
-  r.toneMapping = TH.NeutralToneMapping; r.toneMappingExposure = 1.0;
+  r.toneMapping = TH.ACESFilmicToneMapping; r.toneMappingExposure = 0.93;
   r.localClippingEnabled = true;
   S.scene = new TH.Scene();
   S.camera = new TH.PerspectiveCamera(S.FOV, 1, 10, 20000);
   const pm = new TH.PMREMGenerator(r);
-  S.scene.environment = pm.fromScene(new TH.RoomEnvironment(), 0.03).texture;
+  // Linear HDR panorama with a sun opening, wave bands and warm sand bounce.
+  const data = new Float32Array(512*256*4);
+  for(let y=0;y<256;y++) for(let x=0;x<512;x++){
+    const a=x*Math.PI/256, h=y/255;
+    const wave=Math.pow(.5+.5*Math.sin(82*h+3*Math.sin(5*a)+Math.sin(13*a)),6);
+    const sky=h*h*(.7+wave*1.4), sand=(1-h)**5;
+    const sun=18*Math.exp(-180*((h-.78)**2+(x/512-.34)**2));
+    data.set([.09+.48*sky+.68*sand+sun,.18+.91*sky+.43*sand+.92*sun,.24+sky+.2*sand+.72*sun,1],4*(512*y+x));
+  }
+  const hdr=new TH.DataTexture(data,512,256,TH.RGBAFormat,TH.FloatType);
+  hdr.mapping=TH.EquirectangularReflectionMapping; hdr.needsUpdate=true;
+  S.scene.environment=pm.fromEquirectangular(hdr).texture;
+  hdr.dispose(); pm.dispose();
   S.scene.environmentIntensity = 0.8;
-  const hemi = new TH.HemisphereLight(0xcff6ff, 0x123a52, 1.1); S.scene.add(hemi);
-  const key = new TH.DirectionalLight(0xffeadc, 0.92); key.position.set(-0.6, 1, 1.4); S.scene.add(key);
-  const rim = new TH.DirectionalLight(0x7bdedd, 0.43); rim.position.set(0.8, -0.4, 0.8); S.scene.add(rim);
+  const hemi = new TH.HemisphereLight(0xcff6ff, 0x123a52, .85); S.scene.add(hemi);
+  const key = new TH.DirectionalLight(0xffeadc, 1.46); key.position.set(-0.6, 1, 1.4); S.scene.add(key);
+  const rim = new TH.DirectionalLight(0x7bdedd, 0.43); rim.position.set(.6,.4,-1);
+  const fill=new TH.DirectionalLight(0x91d9ff,.54);
+  fill.position.set(1,-.35,1); S.scene.add(fill);
+  S.key=key; S.scene.add(key.target);
+  S.softShadows=!matchMedia('(pointer: coarse)').matches && !/Quest|Android/i.test(navigator.userAgent);
+  if(S.softShadows){
+    r.shadowMap.enabled=true; r.shadowMap.type=TH.PCFShadowMap;
+    key.castShadow=true; key.shadow.mapSize.set(2048,2048);
+    key.shadow.radius=3; key.shadow.bias=-.0003;
+  } S.scene.add(rim);
   S.clipPlane = new TH.Plane(new TH.Vector3(0, -1, 0), 0);
   S.loader = new TH.TextureLoader();
   buildBackdrop(); buildBubbles();
@@ -30,9 +51,9 @@ S.init = (canvas) => {
   S.composer = null;
   if (Q.T.bloom !== false && TH.EffectComposer) {
     try {
-      const c = S.composer = new TH.EffectComposer(r);
+      const c = S.composer = new TH.EffectComposer(r,new TH.WebGLRenderTarget(1,1,{type:TH.HalfFloatType,samples:S.softShadows?Math.min(4,r.capabilities.maxSamples):0}));
       c.addPass(new TH.RenderPass(S.scene, S.camera));
-      S.bloom = new TH.UnrealBloomPass(new TH.Vector2(256, 256), Q.T.bloom_strength ?? 0.35, 0.4, 0.96);
+      S.bloom = new TH.UnrealBloomPass(new TH.Vector2(256, 256), Q.T.bloom_strength ?? 0.21, 0.36, 1.12);
       c.addPass(S.bloom);
       c.addPass(new TH.OutputPass());
     } catch (e) { console.warn('bloom off', e); S.composer = null; }
@@ -47,6 +68,10 @@ S.resize = (W, H) => {
   const cam = S.camera; cam.aspect = W / H;
   S.D = (H / 2) / Math.tan(TH.MathUtils.degToRad(S.FOV / 2));
   cam.position.set(0, 0, S.D); cam.near = 10; cam.far = S.D + 4000; cam.updateProjectionMatrix();
+  const d=Math.max(W,H);
+  S.key.position.set(-.5*d,.78*d,2*d);
+  Object.assign(S.key.shadow.camera,{left:-d*.65,right:d*.65,top:d*.65,bottom:-d*.65,near:1,far:d*4});
+  S.key.shadow.camera.updateProjectionMatrix();
   layBackdrop();
 };
 // CSS px (top-left origin) to world on the z=0 plane
@@ -103,7 +128,16 @@ void main(){
   float cs = caustic(vec2(vUv.x * aspect, vUv.y) * 5.0, time * 0.6);
   c += vec3(0.20, 0.42, 0.50) * cs * 0.075 * smoothstep(0.1, 1.0, vUv.y);
   vec2 q = vUv - 0.5; q.x *= aspect;
-  float vig = smoothstep(1.05, 0.25, length(q));
+  float vig = 1.0-smoothstep(0.25,1.05,length(q));
+  float shaft=(q.x+.32*q.y)/(1.65-uv.y);
+  float rays=pow(.5+.5*sin(shaft*39.+time*.31+sin(shaft*22.-time*.18)),4.);
+  rays*=.6+.4*sin(shaft*124.+time*.45);
+  c=pow(max(c,vec3(0.)),vec3(1.055))*vec3(1.04,1.08,1.1);
+  c+=vec3(.115,.26,.29)*rays*uv.y*uv.y;
+  vec2 p=vec2(vUv.x*aspect,vUv.y)*36.;
+  p.y-=time*.38; p.x+=.19*sin(time*.5+p.y*.22);
+  float seed=fract(sin(dot(floor(p),vec2(41.3,71.7)))*15687.);
+  c+=vec3(.37,.74,.8)*step(.935,seed)*(1.-smoothstep(.01,.09,length(fract(p)-.5)))*(.55+.45*sin(time+seed*250.));
   c *= mix(0.45, 1.0, vig) * dim;
   gl_FragColor = vec4(c, 1.0);
   #include <colorspace_fragment>
@@ -233,10 +267,30 @@ function buildGeometry() {
 }
 
 // ---------- materials ----------
+// Packed occlusion, roughness and metalness plus a separate nacre normal.
+let finish;
+function nacre(){
+  const n=256, orm=new Uint8Array(n*n*4), normal=new Uint8Array(orm.length);
+  for(let i=0;i<n*n;i++){
+    const u=(i%n)*Math.PI/128,v=Math.floor(i/n)*Math.PI/128;
+    const phase=24*v+3*Math.sin(5*u)+Math.sin(11*u+2*v);
+    const grain=Math.sin(53*u+31*v)*Math.cos(41*v-23*u);
+    const ridge=Math.sin(phase);
+    orm.set([239+14*ridge,216+24*ridge+14*grain,235+18*grain,255],4*i);
+    normal.set([128+12*grain,128+20*Math.cos(phase),253,255],4*i);
+  }
+  const map=bytes=>{
+    const t=new TH.DataTexture(bytes,n,n); t.wrapS=t.wrapT=TH.RepeatWrapping;
+    t.generateMipmaps=true; t.minFilter=TH.LinearMipmapLinearFilter; t.magFilter=TH.LinearFilter; t.needsUpdate=true; return t;
+  };
+  const packed=map(orm);
+  return {aoMap:packed,roughnessMap:packed,metalnessMap:packed,normalMap:map(normal),normalScale:new TH.Vector2(.28,.28)};
+}
 function makeSet(clip) {
+  finish ||= nacre();
   const planes = clip ? [S.clipPlane] : null;
   const M = (o, phys = true) => { const m = phys ? new TH.MeshPhysicalMaterial(o) : new TH.MeshStandardMaterial(o); if (planes) m.clippingPlanes = planes; return m; };
-  const gem = (hex, extra = {}) => M({ color: hex, metalness: 0.12, roughness: 0.43, clearcoat: 0.13, clearcoatRoughness: 0.31, flatShading: true,
+  const gem = (hex, extra = {}) => M({ ...finish, color: hex, metalness: 0.12, roughness: 0.43, clearcoat: 0.13, clearcoatRoughness: 0.31, flatShading: true,
     emissive: hex, emissiveIntensity: 0.035, envMapIntensity: 0.42, specularIntensity: 0.24, ior: 1.6, ...extra });
   const set = {
     creatures: Q.HEX.map(h => gem(h, { roughness: 0.29, clearcoat: 0.19, clearcoatRoughness: 0.38 })),
@@ -244,12 +298,12 @@ function makeSet(clip) {
     gem: [gem(0xb342d6, { iridescence: 0.22, iridescenceIOR: 1.5 }),
       gem(0x0ca961, { roughness: 0.4, clearcoat: 0.16 }),
       gem(0x2368ed, { roughness: 0.4, clearcoat: 0.17 })],
-    pearl: M({ color: 0xe9d9c9, roughness: 0.31, metalness: 0, iridescence: 0.42, iridescenceIOR: 1.65, iridescenceThicknessRange: [180, 620],
+    pearl: M({ ...finish, color: 0xe9d9c9, roughness: 0.31, metalness: 0, iridescence: 0.42, iridescenceIOR: 1.65, iridescenceThicknessRange: [180, 620],
       sheen: 0.6, sheenColor: new TH.Color(0xffd2ec), sheenRoughness: 0.4, clearcoat: 0.27, clearcoatRoughness: 0.28, envMapIntensity: 0.68 }),
-    gold: M({ color: 0xf0ac43, metalness: 0.56, roughness: 0.38, envMapIntensity: 0.85 }, false),
-    goldDark: M({ color: 0x765937, metalness: 0.8, roughness: 0.52 }, false),
-    face: M({ color: 0xffffff, metalness: 0.55, roughness: 0.42, map: null }, false),
-    needle: M({ color: 0xd8452f, metalness: 0.6, roughness: 0.3, emissive: 0x501008, emissiveIntensity: 0.4 }, false),
+    gold: M({ ...finish, color: 0xf0ac43, metalness: 0.56, roughness: 0.38, envMapIntensity: 0.85 }, false),
+    goldDark: M({ ...finish, color: 0x765937, metalness: 0.8, roughness: 0.52 }, false),
+    face: M({ ...finish, color: 0xffffff, metalness: 0.55, roughness: 0.42, map: null }, false),
+    needle: M({ ...finish, color: 0xd8452f, metalness: 0.6, roughness: 0.3, emissive: 0x501008, emissiveIntensity: 0.4 }, false),
     aqua: gem(0x159ac0, { emissiveIntensity: 0.09, iridescence: 0.28 }),
     tide: new TH.MeshBasicMaterial({ color: 0x9ff6ff, transparent: true, opacity: 0.95, blending: TH.AdditiveBlending, depthWrite: false, side: TH.DoubleSide, clippingPlanes: planes }),
     stripe: new TH.MeshBasicMaterial({ map: S.jetTex, color: 0xffffff, transparent: true, opacity: 0.9, blending: TH.AdditiveBlending, depthWrite: false, clippingPlanes: planes }),
@@ -369,6 +423,9 @@ S.makePiece = (t, sp, onBoard = true) => {
       node.add(fx); ud.fx = fx;
     }
   }
+  if(onBoard && S.softShadows) body.traverse(o=>{
+    if(o.isMesh && !o.material.transparent){o.castShadow=true; o.material.clipShadows=true;}
+  });
   return node;
 };
 S.animatePiece = (node, t, sel) => {
