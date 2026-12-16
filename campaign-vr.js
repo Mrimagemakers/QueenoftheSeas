@@ -78,6 +78,15 @@ Q.initCampaignVR = async () => {
   const janiceLight = new T.DirectionalLight(0xffebd2, 2.0);
   janiceLight.position.set(1.5, 4, 3);
   room.add(janiceLight);
+  const edge=new T.DirectionalLight(0x62eaff,1.25);
+  edge.position.set(-2,2,-4); room.add(edge);
+  room.environment=S.scene.environment; room.environmentIntensity=.38;
+  const haze=new T.FogExp2(0x106785,.033);
+  const drift=new T.BufferGeometry(), coords=[];
+  for(let i=0;i<260;i++) coords.push(Math.random()*16-8,Math.random()*9-5,-4-Math.random()*10);
+  drift.setAttribute('position',new T.Float32BufferAttribute(coords,3));
+  const plankton=new T.Points(drift,new T.PointsMaterial({map:S.glowTex,size:.066,color:0x8dfaff,transparent:true,opacity:.6,depthWrite:false,blending:T.AdditiveBlending}));
+  room.add(plankton);
 
   const station = new T.Group();
   room.add(station);
@@ -727,6 +736,8 @@ Q.initCampaignVR = async () => {
     const alpha = renderer.getClearAlpha(), autoClear = renderer.autoClear;
     if (isAR()) renderer.setClearAlpha(0);
     try {
+      plankton.position.y=.6*Math.sin(performance.now()*.00024);
+      plankton.rotation.y=.12*Math.sin(performance.now()*.00015);
       renderer.render(room, camera);
       renderer.autoClear = false;
       savedClip.copy(S.clipPlane);
@@ -756,7 +767,8 @@ Q.initCampaignVR = async () => {
         });
         session = requested; mode = sessionMode; placed = false; returning = false;
         hasSurface = false; placeOnSurface = false;
-        reef.visible = !ar;
+        reef.visible = plankton.visible = !ar;
+        room.fog=ar?null:haze;
         arStats.mesh.visible = true;
         profile.show(false);
         if (janiceModel) setTimeout(() => janiceModel.userData.janice?.greet(), 900);
