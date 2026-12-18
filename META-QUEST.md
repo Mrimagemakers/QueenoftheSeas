@@ -5,11 +5,15 @@
 **Title** — Queen of the Seas: A Deep Sea Odyssey  
 **Publisher** — PenGame Publishing  
 **Category** — Puzzle  
-**Short description** — Match gems across 135 underwater expeditions and recover lost relics with Dr. Janice Miller.
+**Short description** — Match gems across 302 underwater expeditions and recover lost relics with Dr. Janice Miller.
 
-Join marine biologist Dr. Janice Miller in a puzzle adventure across nine ocean regions. Make matches to trigger Tides and Whirlpools, call in sea turtles, and uncover the Queen’s Amulet. Earn stars, unlock treasure chests, and collect six milestone relics. The optional Treasure Dive lets you recover another set of relics in a 3D underwater scene.
+Join marine biologist Dr. Janice Miller in a puzzle adventure through underwater habitats. Make matches to trigger Tides and Whirlpools, call in sea turtles, and uncover the Queen’s Amulet. Earn stars, unlock treasure chests, and collect six milestone relics. The optional Treasure Dive lets you recover another set of relics in a 3D underwater scene.
 
 **Support** — info@pengamepublishing.com
+
+**Trailer** — [18-second gameplay illustration with music](assets/miller-dive.mp4). The match sequence is an illustration. Capture gameplay directly from the release build for the store trailer.
+
+**Privacy** — https://mrimagemakers.github.io/QueenoftheSeas/privacy.html
 
 ## Package the panel app
 
