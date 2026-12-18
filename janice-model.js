@@ -10,7 +10,7 @@
 'use strict';
 const T = window.THREE;
 const here = document.currentScript.src;
-const riggedUrl = new URL('assets/janice-rigged.glb?v=1', here).href;
+const riggedUrl = new URL('assets/janice-refined.glb', here).href;
 const staticUrl = new URL('assets/janice-xr.glb', here).href;
 
 const IDLES = ['idle1', 'sway'];          // Meshy's basic 'idle' turns her away, so it's not used for resting

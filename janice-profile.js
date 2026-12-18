@@ -15,18 +15,27 @@ const sections = [
     "Campaign: match gems, meet each expedition’s goal, and restore ocean habitats. Treasure Dive: collect reef relics, activate the wreck’s seals in order, and evade the vault’s eel patrol. Recover all three bonus pearls and finish within 45 seconds for gold."
   ]
 ];
-let audio;
-function listen() {
-  if (!audio) audio = new Audio('https://v3b.fal.media/files/b/0ab55d96/Tq2lVRZJQM7yAJf3305T0_output.mp3');
-  if (!audio.paused) { audio.pause(); audio.currentTime = 0; return Promise.resolve(false); }
-  window.JaniceGuide?.stop();
-  return audio.play().then(() => true);
+const speech=window.speechSynthesis;
+const choices=()=> (speech?.getVoices()||[]).filter(v=>/^en[-_]/i.test(v.lang));
+let preferred='';
+try {preferred=localStorage.getItem('millerVoice')||'';} catch{}
+window.millerVoice=()=>{
+ const list=choices();
+ return list.find(v=>v.voiceURI===preferred)||['Ava','Aria','Jenny','Samantha','Zira','Joanna','Karen','Google US English','Female'].map(n=>list.find(v=>v.name.includes(n))).find(Boolean);
+};
+let active;
+const audio={paused:true,onended:null};
+function listen(){
+ if(active){stop();return Promise.resolve(false);}
+ if(!speech)return Promise.reject();
+ window.JaniceGuide?.stop();
+ const line=active=new SpeechSynthesisUtterance("Welcome to Queen of the Seas! I'm Doctor Janice Miller, marine biologist and your guide. See that shimmer just beyond the coral? That's where our first expedition begins. Pick the glowing expedition, and let's dive in!");
+ line.lang='en-US';const v=window.millerVoice();if(v)line.voice=v;
+ line.rate=.95;audio.paused=false;
+ line.onend=line.onerror=()=>{if(active===line){active=null;audio.paused=true;audio.onended?.();}};
+ speech.speak(line);return Promise.resolve(true);
 }
-function stop() {
-  if (!audio) return;
-  audio.pause();
-  audio.currentTime = 0;
-}
+function stop(){if(active){active=null;audio.paused=true;speech.cancel();audio.onended?.();}}
 const rotate = (model, direction) => {
   if (model) model.rotation.y += direction * Math.PI / 6;
 };
@@ -39,6 +48,18 @@ function bind(button, model) {
   title.id = 'janice-profile-title';
   title.textContent = 'Dr. Janice Miller';
   dialog.append(title);
+  const film=document.createElement('video');
+  film.src='assets/miller-dive.mp4';film.controls=true;film.playsInline=true;film.preload='none';
+  film.poster='assets/bg_coral_crown_bay.webp';film.style.cssText='width:100%;aspect-ratio:16/9;object-fit:contain;background:#03142a;border-radius:14px';
+  film.setAttribute('aria-label','Queen of the Seas trailer');
+  film.onplay=()=>{stop();window.JaniceGuide?.stop();};
+  dialog.addEventListener('close',()=>film.pause());
+  const menu=document.createElement('select');menu.style.cssText='max-width:100%;padding:7px;color:#062438;background:white;border-radius:8px';
+  const refresh=()=>{menu.replaceChildren(new Option('Automatic • prefer female voice',''));for(const v of choices())menu.add(new Option(v.name,v.voiceURI));menu.value=preferred;};
+  menu.onchange=()=>{stop();window.JaniceGuide?.stop();preferred=menu.value;try{localStorage.setItem('millerVoice',preferred);}catch{}};
+  refresh();speech?.addEventListener('voiceschanged',refresh);
+  const label=document.createElement('label');label.append('Narrator on this device ',menu);
+  dialog.append(film,label);
   for (const [heading, body] of sections) {
     const h = document.createElement('h3'), p = document.createElement('p');
     h.textContent = heading;
@@ -67,7 +88,7 @@ function bind(button, model) {
     right = action('Rotate right', () => rotate(model(), -1));
   }
   const voice = action('Play introduction', () => {
-    listen().then(on => { voice.textContent = on ? 'Stop introduction' : 'Play introduction'; })
+    film.pause(); listen().then(on => { voice.textContent = on ? 'Stop introduction' : 'Play introduction'; })
       .catch(() => { voice.textContent = 'Audio unavailable · retry'; });
     audio.onended = () => { voice.textContent = 'Play introduction'; };
   });
