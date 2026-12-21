@@ -23,8 +23,8 @@
     "path": "./android.keystore",
     "alias": "queenoftheseas"
   },
-  "appVersionName": "1.0.0",
-  "appVersionCode": 1,
+  "appVersionName": "1.0.1",
+  "appVersionCode": 2,
   "shortcuts": [],
   "generatorApp": "bubblewrap-cli",
   "webManifestUrl": "https://mrimagemakers.github.io/QueenoftheSeas/manifest.webmanifest",
@@ -36,7 +36,7 @@
   "enableSiteSettingsShortcut": false,
   "isChromeOSOnly": false,
   "isMetaQuest": true,
-  "horizonOSAppMode": "2D",
+  "horizonOSAppMode": "immersive",
   "fullScopeUrl": "https://mrimagemakers.github.io/QueenoftheSeas/",
   "minSdkVersion": 29,
   "orientation": "landscape",
@@ -52,5 +52,5 @@
   "fileHandlers": [],
   "launchHandlerClientMode": "",
   "displayOverride": [],
-  "appVersion": "1.0.0"
+  "appVersion": "1.0.1"
 }

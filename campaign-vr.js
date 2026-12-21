@@ -54,6 +54,12 @@ function setupCameraAR() {
   });
 }
 
+// True inside the Quest app installed from SideQuest/the Store (a packaged PWA), not in the regular browser.
+const inQuestApp = typeof window.getDigitalGoodsService === 'function' ||
+  (window.matchMedia?.('(display-mode: standalone)').matches && /OculusBrowser|Quest/i.test(navigator.userAgent));
+const withTimeout = (promise, ms) => Promise.race([promise,
+  new Promise((_, reject) => setTimeout(() => reject(new Error('XR request timed out')), ms))]);
+
 Q.initCampaignVR = async () => {
   const xr = navigator.xr;
   const modes = [['immersive-vr', vrButton], ['immersive-ar', arButton]];
@@ -762,9 +768,10 @@ Q.initCampaignVR = async () => {
       opening = true; button.disabled = true; Snd.unlock();
       let requested;
       try {
-        requested = await xr.requestSession(sessionMode, {
+        // A request that never answers used to leave the button locked forever ("nothing happens").
+        requested = await withTimeout(xr.requestSession(sessionMode, {
           optionalFeatures: ar ? ['hit-test', 'hand-tracking', 'plane-detection'] : ['hand-tracking']
-        });
+        }), 12000);
         session = requested; mode = sessionMode; placed = false; returning = false;
         hasSurface = false; placeOnSurface = false;
         reef.visible = plankton.visible = !ar;
@@ -786,6 +793,7 @@ Q.initCampaignVR = async () => {
           clearFx(); lastTime = 0;
           resetBoard3D();
           if (returning) mapPending = true;
+          if (inQuestApp) U.say('Tap Play in VR or Play in AR to dive back in.', 4000);
         }, { once: true });
         await renderer.xr.setSession(requested);
         if (session !== requested) return;
@@ -805,10 +813,13 @@ Q.initCampaignVR = async () => {
         session = null;
         resetBoard3D();
         U.say(`Could not start immersive ${ar ? 'AR' : 'VR'}. Try again from the game screen.`, 3200);
+        window.CameraAR_log?.('XR start failed: ' + sessionMode);
       } finally {
         opening = false; button.disabled = false;
       }
     });
   });
+  // Meta's immersive Quest apps must open straight into VR: launching the app counts as the tap.
+  if (inQuestApp && supported[0] && !session) setTimeout(() => vrButton.click(), 400);
 };
 })();
