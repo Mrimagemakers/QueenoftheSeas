@@ -230,6 +230,13 @@ Q.initCampaignVR = async () => {
   const vrTargets = [home.mesh, board, janiceLabel.mesh, janiceLog.mesh, tipPanel.mesh];
   const guideTargets = [];
   const arTargets = [...vrTargets, ...arControls.map(control => control.mesh)];
+  // Queen's Realm miniature beside the board: tap it to build the next piece you can afford.
+  const realmDio = Q.Realm?.diorama(), realmHit = new T.Mesh(new T.BoxGeometry(0.85, 0.55, 0.85), new T.MeshBasicMaterial({ visible: false }));
+  if (realmDio) {
+    realmDio.scale.setScalar(0.115); realmDio.position.set(1.9, -0.98, 0.55); station.add(realmDio);
+    realmHit.position.set(1.9, -0.78, 0.55); station.add(realmHit); arTargets.push(realmHit);
+    const label = S.textSprite("Queen's Realm", 40, '#ffe28a'); label.scale.multiplyScalar(0.0011); label.position.set(1.9, -0.52, 0.55); station.add(label);
+  }
   async function loadJanice() {
     if (janiceModel || janiceLoading) return;
     janiceLoading = true;
@@ -266,6 +273,7 @@ Q.initCampaignVR = async () => {
     if (hit.object !== board) {
       if (Pop.open) return;
       if (hit.object === tipPanel.mesh) { U.guideTip(); return; }
+      if (hit.object === realmHit) { const r = Q.Realm.buildNext(); U.say(r.msg, 2800, r.ok ? 'cheer' : null); pulse(r.ok ? 0.8 : 0.2, r.ok ? 120 : 40); return; }
       if (hit.object === janiceLog.mesh) { byId('badge').click(); return; }
       if (hit.object === portrait || hit.object === janiceLabel.mesh || hit.object.userData.janiceGuide) {
       janiceModel?.userData.janice?.wave();
@@ -465,6 +473,7 @@ Q.initCampaignVR = async () => {
       try { source.gamepad?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strength, weakMagnitude: strength }); } catch {}
     }
   }
+  Q.vrPulse = (strength, ms) => { if (session) pulse(strength, ms); };
 
   /* ---------- Match bursts that fly into your room and splash light on the real walls ---------- */
   const fx = [], fxQueue = [], sparkMats = new Map(), splashMats = new Map();
@@ -744,6 +753,7 @@ Q.initCampaignVR = async () => {
     try {
       plankton.position.y=.6*Math.sin(performance.now()*.00024);
       plankton.rotation.y=.12*Math.sin(performance.now()*.00015);
+      Q.Realm?.tickDiorama(performance.now() / 1000);
       renderer.render(room, camera);
       renderer.autoClear = false;
       savedClip.copy(S.clipPlane);

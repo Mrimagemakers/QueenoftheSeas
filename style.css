@@ -107,6 +107,11 @@ body.land #wordmark{display:none}
 .voyage-nav{display:none;pointer-events:auto;margin:12px 5px 3px;padding:9px 12px;border-radius:14px;border:2px solid #f3d27a;background:linear-gradient(#188b93,#06445b);color:#fff1c4;font-weight:1000;font-size:17px;box-shadow:0 4px 0 #032735,0 6px 16px #001b2a80}
 .voyage-nav span{display:block;font-size:11px;letter-spacing:.05em;color:#b8f7ef}
 .onmap .voyage-nav{display:block}
+.onmap .voyage-nav[hidden]{display:none}
+.realm-nav{background:linear-gradient(#2b7fa8,#0b3f63)}
+.super-nav{background:linear-gradient(#ffcf5a,#c77a12);color:#3a2208;animation:superpulse 1.4s ease-in-out infinite}
+.super-nav span{color:#5a3208}
+@keyframes superpulse{50%{transform:scale(1.03);box-shadow:0 4px 0 #6a3a08,0 0 22px #ffd24a}}
 body:not(.onmap) #goal{height:clamp(56px,9vh,78px);background:linear-gradient(135deg,#fff4d8,#dfcca5);border:2px solid #ffe49b}
 body:not(.onmap) #gMoves{order:3;border-left:2px solid #bb9655;padding-left:10px}
 body:not(.onmap) #gMoves b{font-size:clamp(28px,5vh,42px)}

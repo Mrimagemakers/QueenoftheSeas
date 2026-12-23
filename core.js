@@ -121,12 +121,13 @@ Q.goalText = (L) => L.kind === 'collect' ? `Collect ${L.count} ${Q.PLURAL[L.ctyp
 
 // ---------- progress ----------
 const KEY = 'progress';
-const P = Q.P = { schemaVersion: 3, challenges: {}, voyage: { wins: 0, streak: 0, bestStreak: 0, claimed: [] }, unlocked: 1, stars: {}, best: {}, pearls: 0, boost: { trident: 3, amulet: 2, bomb:0, torpedo:0, shuffle:0 }, chests: 0, restored: [], rankSeen: 0, introSeen: false };
+const P = Q.P = { schemaVersion: 3, challenges: {}, voyage: { wins: 0, streak: 0, bestStreak: 0, claimed: [] }, unlocked: 1, stars: {}, best: {}, pearls: 0, boost: { trident: 3, amulet: 2, bomb:0, torpedo:0, shuffle:0 }, chests: 0, restored: [], rankSeen: 0, introSeen: false, realm: { points: 0, earned: 0, territory: 0, built: [], claimed: [], boardsSince: 0, supers: 0, cut: [] } };
 Q.progress = { ready: false, scope: 'browser', listeners: [] };
 function clean(v) {
   const T = Q.T;
   const out = { schemaVersion: 3, challenges: {}, voyage: { wins: 0, streak: 0, bestStreak: 0, claimed: [] }, unlocked: 1, stars: {}, best: {}, pearls: T.pearls ?? 100,
-    boost: { trident: T.rockets ?? 3, amulet: T.bombs ?? 2, bomb:0, torpedo:0, shuffle:0 }, chests: 0, restored: [], rankSeen: 0, introSeen: false };
+    boost: { trident: T.rockets ?? 3, amulet: T.bombs ?? 2, bomb:0, torpedo:0, shuffle:0 }, chests: 0, restored: [], rankSeen: 0, introSeen: false,
+    realm: { points: 0, earned: 0, territory: 0, built: [], claimed: [], boardsSince: 0, supers: 0, cut: [] } };
   if (v && typeof v === 'object') {
     if (typeof v.unlocked === 'number') out.unlocked = Q.clamp(Math.round(v.unlocked), 1, Q.LEVELS + 1);
     if (v.stars && typeof v.stars === 'object') for (const k in v.stars) { const n = +k; if (n >= 1 && n <= Q.LEVELS) out.stars[n] = Q.clamp(Math.round(v.stars[k]) || 0, 0, 3); }
@@ -149,6 +150,16 @@ function clean(v) {
       if (Array.isArray(v.voyage.claimed)) out.voyage.claimed = [...new Set(v.voyage.claimed.filter(k => typeof k === 'string'))].slice(0, 30);
     }
     out.introSeen = !!v.introSeen;
+    const rm = v.realm;
+    if (rm && typeof rm === 'object') {
+      const int = (x, hi) => Number.isFinite(x) ? Q.clamp(Math.floor(x), 0, hi) : 0;
+      out.realm.points = int(rm.points, 1e9); out.realm.earned = int(rm.earned, 1e9);
+      out.realm.territory = int(rm.territory, 999); out.realm.boardsSince = int(rm.boardsSince, 99); out.realm.supers = int(rm.supers, 1e6);
+      if (Array.isArray(rm.built)) out.realm.built = [...new Set(rm.built.filter(k => typeof k === 'string'))].slice(0, 64);
+      if (Array.isArray(rm.claimed)) out.realm.claimed = [...new Set(rm.claimed.filter(i => Number.isInteger(i) && i >= 0))].slice(0, 999);
+      if (Array.isArray(rm.cut)) out.realm.cut = [...new Set(rm.cut.filter(k => typeof k === 'string'))].slice(0, 200);
+      if (rm.superPending && typeof rm.superPending === 'object') out.realm.superPending = { n: int(rm.superPending.n, Q.LEVELS) || 1 };
+    }
   }
   return out;
 }
@@ -170,6 +181,10 @@ function apply(v, replace) {
   P.boost.trident = Math.max(P.boost.trident, c.boost.trident); P.boost.amulet = Math.max(P.boost.amulet, c.boost.amulet);
   P.chests = Math.max(P.chests, c.chests); P.restored = [...new Set([...P.restored, ...c.restored])];
   P.rankSeen = Math.max(P.rankSeen, c.rankSeen); P.introSeen = P.introSeen || c.introSeen;
+  // Queen's Realm: keep whichever save has built further, and never lose earned points.
+  const prog = (r) => r.claimed.length * 100 + r.territory * 100 + r.built.length;
+  if (prog(c.realm) > prog(P.realm) || (prog(c.realm) === prog(P.realm) && c.realm.earned > P.realm.earned)) P.realm = c.realm;
+  P.realm.cut = [...new Set([...P.realm.cut, ...c.realm.cut])];
 }
 Q.totalStars = () => { let t = 0; for (const k in P.stars) t += P.stars[k]; return t; };
 const emit = () => Q.progress.listeners.forEach(f => { try { f(P); } catch (e) { console.error(e); } });

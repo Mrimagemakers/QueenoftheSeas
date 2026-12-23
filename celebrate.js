@@ -101,4 +101,33 @@ Q.celebrate = (stars) => {
   } catch (e) { console.warn('celebration', e); }
   return tier.hold;
 };
+/** Power Boom: five or more pieces connected. Shockwaves, sparks, a board shake and a deep thump. */
+Q.powerBoom = (x, y, bonus) => {
+  try {
+    const cs = B.cs || 60;
+    Snd.play('thump', { rate: 0.7, vol: 1, vary: 0 }); Snd.play('crunch', { rate: 0.8, vol: 0.9 }); Snd.duck(0.9);
+    S.glow(x, y, 150, cs * 7, 0xfff1c4, 700, { from: 0.2, to: 1.3, opacity: 1 });
+    S.glow(x, y, 148, cs * 4.5, 0xff9a3c, 600, { from: 0.3, to: 1.2, opacity: 0.9 });
+    for (let i = 0; i < 3; i++) Q.game.wait(i * 110).then(() => S.ring(x, y, 152, cs * (4 + i * 2.2), i === 1 ? 0x9eefff : 0xffd24a, 620));
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2, r = cs * (1.5 + Math.random() * 1.5);
+      Q.game.wait(Math.random() * 180).then(() => S.spark(x + Math.cos(a) * r, y + Math.sin(a) * r, 160, cs * 1.1, 560));
+    }
+    // words
+    const px = Math.round(cs * 0.85), t = S.textSprite('POWER BOOM!', px, '#ffb23a'); const w = t.userData.w, h = t.userData.h;
+    t.position.set(x, y + cs * 0.4, 185); t.renderOrder = 22; S.fxRoot.add(t);
+    Q.game.add(1300, (e) => {
+      const pop = e < 0.15 ? Q.Ease.outBackBig(e / 0.15) : 1, k = pop * (1 + 0.04 * Math.sin(e * 30));
+      t.scale.set(w * k, h * k, 1); t.position.y = y + cs * (0.4 + 0.8 * Q.Ease.outQuad(e)); t.material.opacity = e < 0.7 ? 1 : 1 - (e - 0.7) / 0.3;
+    }, { ease: Q.Ease.linear }).then(() => { S.fxRoot.remove(t); t.userData.dispose(); });
+    if (bonus) Q.game.wait(250).then(() => S.floatText(x, y - cs * 0.8, '+' + Q.fmt(bonus), Math.round(cs * 0.55), '#ffe28a'));
+    // board shake
+    const g = B.group, x0 = g.position.x, y0 = g.position.y;
+    Q.game.add(420, (e) => { const a = (1 - e) * cs * 0.12; g.position.x = x0 + Math.sin(e * 60) * a; g.position.y = y0 + Math.cos(e * 47) * a; }, { ease: Q.Ease.linear })
+      .then(() => { g.position.x = x0; g.position.y = y0; });
+    window.JaniceAnim?.react('cheer');
+    if (Math.random() < 0.6) Q.U.say?.(['Power Boom!', 'Kaboom! Five in a row!', 'What a blast!'][Math.floor(Math.random() * 3)], 1400);
+    Q.vrPulse?.(0.9, 180);
+  } catch (e) { console.warn('power boom', e); }
+};
 })();

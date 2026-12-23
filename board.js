@@ -351,6 +351,19 @@ B.resolve = async (swapCells) => {
         spawns.push({ at, sp, t: sp === 'b' ? -1 : B.grid[at.r][at.c].t });
         gained += sp === 'b' ? 600 : sp === 'w' ? 300 : sp === 'q' ? 250 : 200;
       }
+      // Power Boom: five or more connected also blasts every piece touching the match.
+      if (g.max >= 5) {
+        let blasted = 0;
+        for (const p of cells) for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+          const r = p.r + dr, c = p.c + dc, k = r * N + c;
+          if (r < 0 || c < 0 || r >= N || c >= N || !B.grid[r][c] || clear.has(k)) continue;
+          clear.set(k, { r, c }); blasted++;
+        }
+        const mid5 = cells[Math.floor(cells.length / 2)];
+        gained += 500 + blasted * 40;
+        Q.powerBoom?.(B.X(mid5.c), B.Y(mid5.r, mid5.c), 500 + blasted * 40);
+        B.booms = (B.booms || 0) + 1;
+      }
       const mid = cells[Math.floor(cells.length / 2)];
       S.floatText(B.X(mid.c), B.Y(mid.r, mid.c), '+' + (cells.length * 60 * cascade), Math.round(B.cs * 0.5), Q.CSS[B.grid[mid.r][mid.c].t] || '#fff1c4');
     }
@@ -705,6 +718,7 @@ B.win = async () => {
   mb?.event?.('level_won', { level: L.n, stars, score: B.score });
   mb?.event?.('score', { value: B.score });
   B.running = false;
+  if (L.super) { await wait(hold); return B.winSuper(stars); }
   const P = Q.P, oldStars = P.stars[L.n] || 0, starsBefore = Q.totalStars(), firstClear = !oldStars;
   if (firstClear) {
     P.voyage.wins++; P.voyage.streak++;
@@ -739,10 +753,21 @@ B.win = async () => {
   for (let i = 0; i < chests; i++) prizes.push({ k: 'chest', n: P.chests + i + 1 });
   const rk = Q.rankIndex(starsNow);
   if (rk > P.rankSeen) prizes.push({ k: 'rank', idx: rk });
+  // Queen's Realm: Reef Points for every board, and a Super Challenge after every five.
+  const reef = Q.Realm ? Q.Realm.award(Math.floor(B.score / 100) + stars * 15) : 0;
+  const realm = P.realm; realm.boardsSince = (realm.boardsSince || 0) + 1;
+  let superNext = !!realm.superPending;
+  if (realm.boardsSince >= 5) { realm.boardsSince = 0; realm.superPending = { n: L.n }; superNext = true; }
   Q.saveProgress();
   B.submit(starsNow);
   await wait(hold);
-  Q.U.showWin({ score: B.score, stars, bonus, left, level: L, pearls, prizes, starsBefore, next: L.n < Q.LEVELS ? Q.levelInfo(L.n + 1) : null });
+  Q.U.showWin({ score: B.score, stars, bonus, left, level: L, pearls, prizes, starsBefore, reef, superNext, next: L.n < Q.LEVELS ? Q.levelInfo(L.n + 1) : null });
+};
+B.winSuper = async (stars) => {
+  const realm = Q.P.realm;
+  const reef = Q.Realm ? Q.Realm.award((Math.floor(B.score / 100) + stars * 15) * 3 + 150) : 0;
+  realm.supers = (realm.supers || 0) + 1; realm.superPending = null; Q.saveProgress();
+  Q.U.showSuperWin({ score: B.score, stars, reef, level: B.level });
 };
 B.lose = async () => {
   Q.P.voyage.streak = 0; Q.saveProgress();

@@ -28,6 +28,7 @@ function frame(now, xrFrame) {
   const dt = Math.min(50, now - last); last = now;
   Q.game.tick(dt); Q.ui.tick(dt);
   S.tick(dt); B.tick(now); Pop.tick(dt, now);
+  if (Q.side?.active && !S.renderer.xr.isPresenting) { Q.side.render(dt); return; }   // Queen's Realm / cut scene
   if (!Q.renderCampaignVR?.(xrFrame)) S.render();
 }
 

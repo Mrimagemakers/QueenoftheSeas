@@ -35,6 +35,13 @@ U.init = () => {
   $('btTrident').onclick = () => { Snd.unlock(); Snd.play('tap'); B.toggleBooster('trident'); };
   $('btAmulet').onclick = () => { Snd.unlock(); Snd.play('tap'); B.toggleBooster('amulet'); };
   $('btChallenges').onclick = () => Q.Challenges.open();
+  $('btRealm').onclick = () => { Snd.unlock(); Q.Realm?.show(); };
+  $('btSuper').onclick = () => { Snd.unlock(); U.startSuper(); };
+  U.syncRealm = () => {
+    $('realmSub').textContent = `${Q.fmt(P.realm.points)} Reef Points · ${Q.territory ? Q.territory(P.realm.territory).name : ''}`;
+    $('btSuper').hidden = !P.realm.superPending;
+  };
+  Q.Realm?.onChange(U.syncRealm); setTimeout(U.syncRealm, 0);
   $('btTools').onclick = () => U.showTools();
   $('btVoyage').onclick = () => { Snd.unlock(); U.showVoyage(); };
   $('btShop').onclick = () => { Snd.unlock(); Snd.play('tap'); U.showShop(); };
@@ -139,15 +146,49 @@ U.showMap = () => {
   U.screen = 'map'; B.show(false); $('map').hidden = false; $('bPause').style.visibility = 'hidden';
   document.body.classList.add('onmap');
   U.refreshMap(); U.syncGoal(); U.syncTop(); U.refreshBoosters(); U.scrollToCurrent();
+  U.syncRealm?.();
   U.mapBackdrop();
 };
-U.startLevel = (n) => {
-  const info = Q.levelInfo(n);
+U.startLevel = async (n, override) => {
+  const info = override || Q.levelInfo(n);
+  // Cut scenes: the welcome before the very first board, and each new habitat the first time.
+  if (Q.Cut && !override) {
+    if (!Q.Cut.seen('intro')) await Q.Cut.play('intro');
+    else if (info.n > 1 && (info.n - 1) % Q.PER === 0 && !Q.Cut.seen('region:' + info.region.key)) await Q.Cut.play('region', { region: info.region });
+  }
   if (B.paused) U.unpauseClock();
   U.screen = 'board'; $('map').hidden = true; $('bPause').style.visibility = ''; document.body.classList.remove('onmap');
   S.setBackdrop(info.region.key);
   B.show(true); Q.layout(); B.begin(info);
 };
+
+// ---------- Super Challenges (every five boards) ----------
+U.superInfo = (n) => {
+  const base = Q.levelInfo(n || 1);
+  const info = { ...base, super: true, last: false, moves: Math.max(12, Math.round(base.moves * 0.85)) };
+  if (info.kind === 'collect') info.count = Math.round(base.count * 1.25);
+  else { info.target = Math.round(base.target * 1.35 / 100) * 100; info.star2 = Math.round(info.target * 1.35); info.star3 = Math.round(info.target * 1.7); }
+  return info;
+};
+U.startSuper = async () => {
+  const pend = P.realm.superPending; if (!pend) return;
+  if (Pop.open) await Pop.close();
+  await Q.Cut?.play('super');
+  const info = U.superInfo(pend.n);
+  await U.startLevel(info.n, info);
+  Q.U.say(info.kind === 'collect' ? `Super Challenge! Collect ${info.count} ${Q.PLURAL[info.ctype]} in ${info.moves} moves for triple Reef Points!` : `Super Challenge! Reach ${Q.fmt(info.target)} points in ${info.moves} moves for triple Reef Points!`, 6000, 'point');
+};
+U.showSuperWin = (d) => Pop.show(() => ({ items: [
+  { k: 'eyebrow', text: 'Super Challenge' },
+  { k: 'title', text: 'Super Challenge Complete!' },
+  Q.props.stars(d.stars),
+  T(`Score ${Q.fmt(d.score)}`, { size: 22, weight: 900 }),
+  T(`+${Q.fmt(d.reef)} Reef Points (triple!)`, { size: 18, weight: 900, color: '#0a6d86' }),
+  T(`You have ${Q.fmt(P.realm.points)} Reef Points to build the Queen's Realm.`, { size: 13, color: '#5a4020' }),
+  sp(14),
+  btns([{ label: "Build the Queen's Realm", fn: () => { Pop.close().then(() => { U.showMap(); Q.Realm?.show(); }); } },
+        { label: 'Next expedition', style: 'aqua', fn: () => { Pop.close().then(() => U.showLevelStart(Math.min(Q.LEVELS, P.unlocked))); } }])
+] }));
 
 // ---------- the map ----------
 U.buildMap = () => {
@@ -347,10 +388,12 @@ U.showWin = (d) => {
     Q.props.stars(d.stars),
     T(`Score ${Q.fmt(d.score)}`, { size: 22, weight: 900 }),
     d.bonus ? T(`includes ${Q.fmt(d.bonus)} for ${d.left} moves left`, { size: 13, color: '#6b4a22' }) : sp(1),
-    T(`+${d.pearls} pearls`, { size: 16, weight: 900, color: '#0a6d86' }),
+    T(`+${d.pearls} pearls   ·   +${Q.fmt(d.reef || 0)} Reef Points`, { size: 16, weight: 900, color: '#0a6d86' }),
+    d.superNext ? T('Five boards done: a Super Challenge has surfaced!', { size: 13.5, weight: 900, color: '#a0520a' }) : T(`${5 - (P.realm.boardsSince || 0)} more board${5 - (P.realm.boardsSince || 0) === 1 ? '' : 's'} until the next Super Challenge`, { size: 12.5, color: '#5a4020' }),
     d.next ? T(`Next: ${Q.goalText(d.next)} in ${d.next.moves} moves`, { size: 13, color: '#5a4020' }) : T('You have finished every expedition!', { size: 14 }),
     sp(14),
-    btns(d.next ? [{ label: 'Next expedition', fn: go(() => U.showLevelStart(d.next.n)) }, { label: 'Back to the map', style: 'aqua', fn: go(() => U.showMap()) }]
+    btns(d.superNext ? [{ label: 'Super Challenge!', style: 'gold', fn: go(() => U.startSuper()) }, { label: 'Back to the map', style: 'aqua', fn: go(() => U.showMap()) }]
+      : d.next ? [{ label: 'Next expedition', fn: go(() => U.showLevelStart(d.next.n)) }, { label: 'Back to the map', style: 'aqua', fn: go(() => U.showMap()) }]
       : [{ label: 'Play again', fn: go(() => U.startLevel(d.level.n)) }, { label: 'Back to the map', style: 'aqua', fn: go(() => U.showMap()) }])
   ] }));
 };
@@ -361,7 +404,8 @@ U.showLose = (d) => Pop.show(() => ({ items: [
   T(d.level.kind === 'collect' ? `${Math.min(d.collected, d.level.count)} of ${d.level.count} ${Q.PLURAL[d.level.ctype]} collected` : `Score ${Q.fmt(d.score)} of ${Q.fmt(d.level.target)}`, { size: 18, weight: 900 }),
   T('So close! Squares call a sea turtle, and five in a row makes the Amulet. Save your boosters for a tight spot.', { size: 13.5, color: '#5a4020' }),
   sp(14),
-  btns([{ label: 'Try again', fn: () => { Pop.close(); U.startLevel(d.level.n); } }, { label: 'Back to the map', style: 'aqua', fn: () => { Pop.close(); U.showMap(); } }])
+  d.level.super ? btns([{ label: 'Try the Super Challenge again', fn: () => { Pop.close().then(() => U.startSuper()); } }, { label: 'Back to the map', style: 'aqua', fn: () => { Pop.close(); U.showMap(); } }])
+    : btns([{ label: 'Try again', fn: () => { Pop.close(); U.startLevel(d.level.n); } }, { label: 'Back to the map', style: 'aqua', fn: () => { Pop.close(); U.showMap(); } }])
 ] }));
 
 U.runPrizes = (list, then) => {
