@@ -694,12 +694,12 @@ B.shuffle = async () => {
 B.win = async () => {
   B.over = true;
   const L = B.level, left = B.moves, bonus = left * 150;
-  Q.U.say('You did it! The sea is brighter already.', 4400, 'cheer');
   if (bonus) { await wait(300); B.addScore(bonus); S.floatText(0, S.wy(B.gy + B.cs * 4), `+${Q.fmt(bonus)} for ${left} moves left`, Math.round(B.cs * 0.5), '#ffe28a'); }
-  Snd.play('win', { vary: 0 }); Snd.duck(2.5); window.JaniceAnim?.react('win');
+  Snd.play('win', { vary: 0 }); Snd.duck(2.5);
   let stars;
   if (L.kind === 'collect') { const f = left / B.movesMax; stars = f >= 0.3 ? 3 : f >= 0.12 ? 2 : 1; }
   else stars = B.score >= L.star3 ? 3 : B.score >= L.star2 ? 2 : 1;
+  const hold = Q.celebrate ? Q.celebrate(stars) : 900;   // bigger party for more stars (celebrate.js)
   const seconds = Math.round((Date.now() - B.runT0) / 1000);
   mb?.run?.end({ score: B.score, won: true, level: L.n, stars, moves_used: B.movesMax - left, seconds });
   mb?.event?.('level_won', { level: L.n, stars, score: B.score });
@@ -741,7 +741,7 @@ B.win = async () => {
   if (rk > P.rankSeen) prizes.push({ k: 'rank', idx: rk });
   Q.saveProgress();
   B.submit(starsNow);
-  await wait(900);
+  await wait(hold);
   Q.U.showWin({ score: B.score, stars, bonus, left, level: L, pearls, prizes, starsBefore, next: L.n < Q.LEVELS ? Q.levelInfo(L.n + 1) : null });
 };
 B.lose = async () => {

@@ -119,6 +119,7 @@ class Janice {
     else if (pose === 'point' || pose === 'talk') this.talk();
     else if (pose === 'wave' || pose === 'hello') this.wave();
     else if (pose === 'greet') this.greet();
+    else if (pose === 'jump') this.play('jump');   // a three-star finish
     else if (pose === 'worried' && !this.oneShot) this.fadeTo('sway', 0.5, false);
   }
   update(dt, camera) {

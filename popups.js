@@ -227,9 +227,16 @@ Pop.relayout = () => {
   });
 };
 const ray = new TH.Raycaster(), ndc = new TH.Vector2();
+// Screen point -> ray through the pop-up. In VR/AR the whole scene is moved into the room (S.scene.matrix),
+// so carry the screen camera's ray along with it or every button press misses.
+function aimAt(x, y) {
+  ndc.set((x / S.W) * 2 - 1, -(y / S.H) * 2 + 1); ray.setFromCamera(ndc, S.camera);
+  S.scene.updateMatrixWorld();
+  ray.ray.applyMatrix4(S.scene.matrixWorld);
+}
 function hit(x, y) {
   const p = Pop.open; if (!p || !p.buttons) return null;
-  ndc.set((x / S.W) * 2 - 1, -(y / S.H) * 2 + 1); ray.setFromCamera(ndc, S.camera);
+  aimAt(x, y);
   const h = ray.intersectObjects(p.buttons, false)[0];
   return h ? h.object : null;
 }
@@ -237,7 +244,7 @@ Pop.pointerDown = (x, y) => {
   if (Pop.open?.buttons && !Pop.open.ready) settle(Pop.open);
   const b = hit(x, y);
   if (!b && Pop.open?.ready && Pop.open.spec.outside) {
-    ndc.set((x / S.W) * 2 - 1, -(y / S.H) * 2 + 1); ray.setFromCamera(ndc, S.camera);
+    aimAt(x, y);
     if (!ray.intersectObject(Pop.open.panel, false).length) { Q.Snd.play('tap'); const f = Pop.open.spec.outside; f === true ? Pop.close() : f(); return; }
   } if (!b) return;
   press(b);
