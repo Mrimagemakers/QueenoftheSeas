@@ -1,17 +1,17 @@
-/* Dr. Janice Miller in 3D: the rigged model (assets/janice-rigged.glb, rigged with Meshy) with her moves,
+/* Dr. Janice Miller in 3D: the rigged model (assets/janice-v2.glb, rigged with Meshy) with her moves,
    an animation controller, and a head that turns to look at the player.
 
    loadJaniceModel(height, { mode }) returns a Group. Its userData.janice is the controller:
      greet() big wave · wave() · cheer() · talk() · react(pose) · setMode('stand' | 'swim')
    JaniceAnim.update(camera) must be called once per rendered frame by the page that shows her.
    JaniceAnim.react(pose) sends a reaction to every Janice on the page.
-   Falls back to the static model (assets/janice-xr.glb) if the rigged one can't load. */
+   Falls back to the static model (assets/janice-v2-static.glb) if the rigged one can't load. */
 (() => {
 'use strict';
 const T = window.THREE;
 const here = document.currentScript.src;
-const riggedUrl = new URL('assets/janice-refined.glb', here).href;
-const staticUrl = new URL('assets/janice-xr.glb', here).href;
+const riggedUrl = new URL('assets/janice-v2.glb', here).href;
+const staticUrl = new URL('assets/janice-v2-static.glb', here).href;
 
 const IDLES = ['idle1', 'sway'];          // Meshy's basic 'idle' turns her away, so it's not used for resting
 const ONE_SHOT = { greet: 'wavebig', wave: 'wave', talk: 'talk', cheer: ['cheer', 'jump'] };
