@@ -99,7 +99,9 @@ let bubbleTimer = null;
 U.say = (text, ms = 1800, pose) => {
   if (pose) U.janice(pose);
   if (!S.renderer.xr.isPresenting) window.JaniceGuide.renderPortrait($('janBtn'));
-  if (pose === 'point' || pose === 'cheer' || pose === 'worried') window.JaniceGuide.say(text);
+  // Speech starts after the current animation burst (board fly-in, celebration): starting the voice can
+  // stall a frame or two on Quest, so keep it off the busiest moment.
+  if (pose === 'point' || pose === 'cheer' || pose === 'worried') { clearTimeout(U.sayTimer); U.sayTimer = setTimeout(() => window.JaniceGuide.say(text), 900); }
   const b = $('bubble'); b.textContent = text; b.hidden = false;
   const f = $('janBtn').getBoundingClientRect();
   const bw = Math.min(300, window.innerWidth * 0.7);
