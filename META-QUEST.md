@@ -1,38 +1,35 @@
-# Queen of the Seas on Meta Horizon Store
+# Queen of the Seas on the Meta Horizon Store
 
-## Listing draft
+**Status:** submitted for review on Dec 25, 2026 (submission v1, build 1.0.1, code 2).
+Dashboard: https://developers.meta.com/horizon/manage → PenGame Publishing LLC → Queen of the Seas (app id 1434190476453766).
 
-**Title** — Queen of the Seas: A Deep Sea Odyssey  
-**Publisher** — PenGame Publishing  
-**Category** — Puzzle  
-**Short description** — Match gems across 302 underwater expeditions and recover lost relics with Dr. Janice Miller.
+## The build
 
-Join marine biologist Dr. Janice Miller in a puzzle adventure through underwater habitats. Make matches to trigger Tides and Whirlpools, call in sea turtles, and uncover the Queen’s Amulet. Earn stars, unlock treasure chests, and collect six milestone relics. The optional Treasure Dive lets you recover another set of relics in a 3D underwater scene.
+- Packaged web app (PWA) made with Meta's Bubblewrap, package `com.pengamepublishing.queenoftheseas`.
+- **Immersive app mode** (`horizonOSAppMode: "immersive"` in `quest-release/android/twa-manifest.json`). Build 1.0.0 was 2D mode, where WebXR sessions cannot start; do not go back to 2D.
+- Inside the Quest app the game opens straight into VR (`inQuestApp` in `campaign-vr.js`); leaving VR shows the Play in VR / Play in AR buttons.
+- Built and signed by `.github/workflows/quest-apk.yml` on every push to `quest-release/`; the signed APK is attached to a GitHub release (`v<version>`). Keystore lives only in the repo secrets `QOS_KEYSTORE_BASE64` / `QOS_KEYSTORE_PASSWORD`.
+- Game updates on GitHub Pages reach players without a new APK. Bump `appVersion` / `appVersionCode` and upload a new APK only when the wrapper changes.
 
-**Support** — info@pengamepublishing.com
+## Uploading a new build
 
-**Trailer** — [18-second gameplay illustration with music](assets/miller-dive.mp4). The match sequence is an illustration. Capture gameplay directly from the release build for the store trailer.
+1. Push the version bump; wait for the "Quest APK" workflow and download the APK from the release.
+2. Dashboard → Release channels → Production (Store) → Channel actions → **Upload new build** (use Chrome or Edge; the Claude app's built-in browser cannot open a file picker).
+3. Open the submission → **Build** tab → pick the new build, **Confirm** the age group (mixed ages), keep the USE_SCENE explanation, Save.
+4. Submission tab → test credentials **No** → **Submit for Review**.
 
-**Privacy** — https://mrimagemakers.github.io/QueenoftheSeas/privacy.html
+## Listing (as submitted)
 
-## Package the panel app
+- **Name:** Queen of the Seas
+- **Short description:** Match gems, set off Power Booms and build the Queen's coral realm with Dr. Janice Miller across 302 underwater expeditions in VR and mixed reality.
+- **Keywords:** puzzle, ocean, family, gems, reef (one word each; Meta refuses spaces)
+- **Category / genre:** Games / Puzzle
+- **Specs:** single player · Touch controllers and hands · no movement · sitting · comfort moderate · internet required · English
+- **Content rating (IARC):** ESRB Everyone, PEGI 3
+- **Privacy policy:** https://mrimagemakers.github.io/QueenoftheSeas/privacy.html
+- **USE_SCENE permission note:** mixed reality uses plane detection to place the board on the player's table and splash effects on walls; scene data stays on the device.
+- **Reviewer note:** no login; opens straight into VR; mixed reality from the in-game controls; hands and controllers both work; internet required.
 
-Use the `2D` app mode because the main campaign launches in a panel. Treasure Dive is an optional experience launched from the XR button. Verify session availability from inside the signed panel app before advertising immersive support in the listing.
+## Store art
 
-1. Create the app record in the Meta Horizon Developer Dashboard.
-2. In an empty build directory with Node.js 18 or later, run:
-
-   ```sh
-   npm install --global @meta-quest/bubblewrap-cli@1.24.1
-   bubblewrap init --manifest=https://mrimagemakers.github.io/QueenoftheSeas/manifest.webmanifest --metaquest
-   ```
-
-3. Choose 2D, standalone, and a publisher-approved Android package ID. Suggested ID: `com.pengamepublishing.queenoftheseas`. Keep Horizon Billing disabled for this build. Set up the release keystore under the publisher’s control and retain it for updates.
-4. Verify the generated Gradle app module uses target SDK 32 and Maven Central, per Meta’s packaging guide. Run `bubblewrap build` to produce `app-release-signed.apk`.
-5. Add the signing certificate fingerprint with `bubblewrap fingerprint add <sha256-fingerprint>`. Publish the generated JSON at `https://mrimagemakers.github.io/.well-known/assetlinks.json`. This is the origin root and must be managed in the origin site repository, preserving existing statements. If a dedicated domain is chosen, host the manifest and app there and generate the package against that origin.
-6. Install the signed APK with `adb install app-release-signed.apk` on a developer-mode Quest. Verify cold launch in a standalone panel, controller pointing and swapping, Expedition 1, the map and prize screens, save persistence across relaunch, mute/pause, and the return path from Treasure Dive. Test XR session entry and exit separately on supported hardware.
-7. Capture representative screenshots on the headset and prepare the store covers. Complete the content rating and data disclosures, including the existing Mindblown integration and its save and event behavior. Confirm asset rights, final privacy policy URL, and developer support information. Upload the signed build to a test release channel and run the applicable store checks before sending it for review.
-
-- [Meta packaging guide](https://developers.meta.com/vr/documentation/web/pwa-packaging/)
-- [Store asset guidelines](https://developers.meta.com/vr/resources/asset-guidelines/)
-- [Virtual Reality Checks](https://developers.meta.com/vr/resources/publish-quest-req/)
+`quest-release/meta/` holds the refreshed art with the new Janice model: landscape cover 2560×1440, hero 3000×900, square 1440×1440, portrait 1008×1440, mini landscape 1080×360, store icon 512, spatial icon background/foreground (512 and 180), transparent logo and trailer cover. The listing submitted on Dec 25 still uses the Dec 18 art and screenshots; swap in the new set (and new 2560×1440 in-headset screenshots) after approval.
