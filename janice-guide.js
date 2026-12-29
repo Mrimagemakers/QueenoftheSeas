@@ -13,6 +13,8 @@ function stop() {
 
 function say(text) {
   if (!speech || !window.SpeechSynthesisUtterance || !window.QOS.Snd.on || window.JaniceProfile.isSpeaking()) return;
+  // Live text-to-speech stalls frames in a Quest headset (VRC.Quest.Performance.1): captions only in VR/AR.
+  if (window.QOS.S?.renderer?.xr?.isPresenting) return;
   stop();
   const line = new SpeechSynthesisUtterance(text);
   voice = window.millerVoice();

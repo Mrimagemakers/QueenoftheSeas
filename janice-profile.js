@@ -145,12 +145,13 @@ function immersive(target, getModel) {
     g.fillRect(5, 406, 950, 100);
     g.textAlign = 'center';
     g.font = 'bold 28px sans-serif';
-    ['Rotate left', 'Rotate right', 'Next topic', audioError ? 'Retry audio' : playing ? 'Stop voice' : 'Play voice', 'Close'].forEach((label, i) => {
-      const x = i * 190;
+    // No live text-to-speech in the headset: it drops frames on Quest (VRC.Quest.Performance.1).
+    ['Rotate left', 'Rotate right', 'Next topic', 'Close'].forEach((label, i) => {
+      const x = i * 240;
       g.strokeStyle = '#56848b';
       if (i) { g.beginPath(); g.moveTo(x, 410); g.lineTo(x, 500); g.stroke(); }
       g.fillStyle = i < 2 && !getModel() ? '#9db0b4' : '#fff1bf';
-      g.fillText(label, x + 99, 466);
+      g.fillText(label, x + 120, 466);
     });
     g.textAlign = 'left';
     tex.needsUpdate = true;
@@ -163,10 +164,10 @@ function immersive(target, getModel) {
   }
   function select(uv) {
     if (!open || !uv || uv.y > 0.20) return;
-    const button = Math.min(4, Math.floor(uv.x * 5));
+    const button = Math.min(3, Math.floor(uv.x * 4));
     if (button < 2) rotate(getModel(), button ? -1 : 1);
     else if (button === 2) { page = (page + 1) % sections.length; draw(); }
-    else if (button === 3) {
+    else if (button === 99) {
       audioError = false;
       listen().then(on => { if (!open && on) { stop(); return; } playing = on; draw(); })
         .catch(() => { audioError = true; draw(); });

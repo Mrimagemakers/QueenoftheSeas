@@ -140,7 +140,9 @@ U.tip = () => TIPS[tipI++ % TIPS.length];
 U.guideTip = () => U.say(U.tip(), 5800, 'point');
 
 // ---------- screens ----------
+U.inXR = () => !!S.renderer?.xr?.isPresenting;
 U.showMap = () => {
+  if (U.inXR()) return U.showVRMap();   // the page map can't be seen in a headset: use the in-VR map
   if (B.running && !B.over) B.abandon();
   if (B.paused) U.unpauseClock();
   U.screen = 'map'; B.show(false); $('map').hidden = false; $('bPause').style.visibility = 'hidden';
@@ -160,6 +162,55 @@ U.startLevel = async (n, override) => {
   U.screen = 'board'; $('map').hidden = true; $('bPause').style.visibility = ''; document.body.classList.remove('onmap');
   S.setBackdrop(info.region.key);
   B.show(true); Q.layout(); B.begin(info);
+};
+
+// ---------- the Expedition Map inside VR / mixed reality ----------
+U.vrMapPage = null;
+U.showVRMap = async (page) => {
+  if (B.running && !B.over) B.abandon();
+  if (B.paused) U.unpauseClock();
+  if (Pop.open) await Pop.close();
+  U.screen = 'vrmap'; B.show(false);
+  const cur = Math.min(P.unlocked, Q.LEVELS), per = 6, pages = Math.ceil(Q.LEVELS / per);
+  if (page !== undefined) U.vrMapPage = page;
+  if (U.vrMapPage == null) U.vrMapPage = Math.floor((cur - 1) / per);
+  const pg = U.vrMapPage = Math.max(0, Math.min(pages - 1, U.vrMapPage));
+  const first = pg * per + 1, last = Math.min(Q.LEVELS, first + per - 1);
+  const go = (fn) => () => { Pop.close().then(fn); };
+  const level = (n) => {
+    const st = P.stars[n] || 0;
+    if (n > P.unlocked) return { label: `${n} · locked`, style: 'dim', fn: () => U.say('Finish the earlier expeditions to unlock this one.', 2400) };
+    return { label: `${n} · ${'★'.repeat(st)}${'☆'.repeat(3 - st)}`, style: n === cur ? 'coral' : 'gold', fn: go(() => U.showLevelStart(n)) };
+  };
+  const rows = [];
+  for (let n = first; n <= last; n += 2) rows.push(btns([level(n), ...(n + 1 <= last ? [level(n + 1)] : [])], true));
+  Pop.show(() => ({ items: [
+    { k: 'eyebrow', text: 'Expedition Map' },
+    { k: 'title', text: Q.levelInfo(first).region.name },
+    T(`Expeditions ${first}–${last} · ${Q.totalStars()} stars · ${Q.fmt(P.realm.points)} Reef Points`, { size: 13.5, color: '#5a4020' }),
+    sp(8), ...rows, sp(6),
+    btns([{ label: '‹ Earlier', style: 'aqua', fn: go(() => U.showVRMap(pg - 1)) }, { label: 'Later ›', style: 'aqua', fn: go(() => U.showVRMap(pg + 1)) }], true),
+    sp(6),
+    P.realm.superPending ? btns([{ label: 'Super Challenge!', style: 'gold', fn: go(() => U.startSuper()) }]) : sp(0),
+    btns([{ label: `Continue · Expedition ${cur}`, fn: go(() => U.showLevelStart(cur)) }, { label: "Queen's Realm", style: 'aqua', fn: go(() => U.showVRRealm()) }], true)
+  ] }));
+};
+U.showVRRealm = async () => {
+  if (Pop.open) await Pop.close();
+  U.screen = 'vrmap'; B.show(false);
+  const t = Q.territory(P.realm.territory), built = t.items.filter(i => P.realm.built.includes(i.id));
+  const next = t.items.filter(i => !P.realm.built.includes(i.id)).sort((a, b) => a.cost - b.cost)[0];
+  const go = (fn) => () => { Pop.close().then(fn); };
+  Pop.show(() => ({ items: [
+    { k: 'eyebrow', text: "Queen's Realm" },
+    { k: 'title', text: t.name },
+    T(`${built.length} of ${t.items.length} built · ${Q.fmt(P.realm.points)} Reef Points`, { size: 15, weight: 900 }),
+    T(built.length ? 'Built: ' + built.map(i => i.label).join(', ') : 'Nothing built here yet. Your miniature reef stands beside the board.', { size: 12.5, color: '#5a4020' }),
+    sp(10),
+    next ? btns([{ label: `Build ${next.label} · ${Q.fmt(next.cost)}`, style: P.realm.points >= next.cost ? 'gold' : 'aqua',
+      fn: () => { const r = Q.Realm.buildNext(); U.say(r.msg, 2600, r.ok ? 'cheer' : null); if (r.ok) Pop.close().then(() => U.showVRRealm()); } }]) : sp(0),
+    btns([{ label: '‹ Expedition Map', style: 'aqua', fn: go(() => U.showVRMap()) }])
+  ] }));
 };
 
 // ---------- Super Challenges (every five boards) ----------
@@ -186,7 +237,7 @@ U.showSuperWin = (d) => Pop.show(() => ({ items: [
   T(`+${Q.fmt(d.reef)} Reef Points (triple!)`, { size: 18, weight: 900, color: '#0a6d86' }),
   T(`You have ${Q.fmt(P.realm.points)} Reef Points to build the Queen's Realm.`, { size: 13, color: '#5a4020' }),
   sp(14),
-  btns([{ label: "Build the Queen's Realm", fn: () => { Pop.close().then(() => { U.showMap(); Q.Realm?.show(); }); } },
+  btns([{ label: "Build the Queen's Realm", fn: () => { Pop.close().then(() => { if (U.inXR()) U.showVRRealm(); else { U.showMap(); Q.Realm?.show(); } }); } },
         { label: 'Next expedition', style: 'aqua', fn: () => { Pop.close().then(() => U.showLevelStart(Math.min(Q.LEVELS, P.unlocked))); } }])
 ] }));
 
@@ -302,7 +353,7 @@ U.showLevelStart = (n) => {
       fn: () => { if (P.boost[k] > 0) { Q.preBoost = Q.preBoost === k ? null : k; U.showLevelStart(n); } }
     })), true),
     T('One from your inventory; placed on the board when you dive.', {size: 12}), sp(12),
-    btns([{ label: 'Dive in!', fn: () => { Pop.close(); U.startLevel(n); } }, { label: 'Back to the map', style: 'aqua', fn: () => Pop.close() }])
+    btns([{ label: 'Dive in!', fn: () => { Pop.close(); U.startLevel(n); } }, { label: 'Back to the map', style: 'aqua', fn: () => { Pop.close().then(() => { if (U.inXR()) U.showVRMap(); }); } }])
   ] };
 });
 };

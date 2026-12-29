@@ -215,16 +215,20 @@ Q.initCampaignVR = async () => {
   const origin = new T.Vector3(), forward = new T.Vector3();
   const rotation = new T.Quaternion();
   let session, opening = false, placed = false, returning = false, mapPending = false;
+  let lostSince = 0;
   let hudText = '', statsText = '', mode = '', hitSource = null;
   const surface = new T.Vector3(), surfaceUp = new T.Vector3();
   let hasSurface = false, placeOnSurface = false;
   const isAR = () => mode === 'immersive-ar';
+  const homeLabel = () => inQuestApp ? '‹ Expedition Map' : '‹ Back to Home';
   const requestHome = async () => {
     if (!session || returning) return;
+    // Inside the Quest app there is no page to go back to: open the map in VR instead of leaving it.
+    if (inQuestApp) { U.showMap(); return; }
     returning = true;
     draw(home, 'Returning home…');
     try { await session.end(); }
-    catch { returning = false; draw(home, '‹ Back to Home'); }
+    catch { returning = false; draw(home, homeLabel()); }
   };
 
   const vrTargets = [home.mesh, board, janiceLabel.mesh, janiceLog.mesh, tipPanel.mesh];
@@ -610,6 +614,13 @@ Q.initCampaignVR = async () => {
       return false;
     }
 
+    // Never leave the player in an empty reef (VRC.Quest.Functional.3): no board and no window for a
+    // moment means a page-only screen was asked for, so show the in-VR Expedition Map.
+    const onMap = U.screen === 'vrmap' || U.screen === 'map', boardDone = U.screen === 'board' && B.over && !B.busy;
+    const idle = !Pop.open && !Q.Cut?.playing && (onMap || boardDone);
+    if (idle && placed) { lostSince ||= performance.now(); if (performance.now() - lostSince > (onMap ? 1200 : 15000)) { lostSince = 0; U.showVRMap(); } }
+    else lostSince = 0;
+
     const reference = renderer.xr.getReferenceSpace();
     if (isAR() && reference && hitSource) {
       const hit = frame.getHitTestResults(hitSource)[0]?.getPose(reference);
@@ -791,7 +802,7 @@ Q.initCampaignVR = async () => {
         if (janiceModel) setTimeout(() => janiceModel.userData.janice?.greet(), 900);
         else void loadJanice();
         arControls.forEach(control => { control.mesh.visible = true; });
-        draw(home, '‹ Back to Home');
+        draw(home, homeLabel());
         if (ar) requested.addEventListener('selectstart', arSelect);
         requested.addEventListener('end', () => {
           profile.show(false);
@@ -803,9 +814,16 @@ Q.initCampaignVR = async () => {
           clearFx(); lastTime = 0;
           resetBoard3D();
           if (returning) mapPending = true;
+          if (U.screen === 'vrmap') setTimeout(() => U.showMap(), 0);   // back on the page map
           if (inQuestApp) U.say('Tap Play in VR or Play in AR to dive back in.', 4000);
         }, { once: true });
+        // Keep a steady refresh rate on Quest (VRC.Quest.Performance.1) and spend fewer pixels at the edges.
+        try { renderer.xr.setFoveation(1); } catch {}
         await renderer.xr.setSession(requested);
+        try {
+          const rates = requested.supportedFrameRates;
+          if (rates && requested.updateTargetFrameRate) await requested.updateTargetFrameRate(rates.includes(72) ? 72 : Math.min(...rates));
+        } catch {}
         if (session !== requested) return;
         if (U.screen === 'map') {
           if (Pop.open) Pop.close();
