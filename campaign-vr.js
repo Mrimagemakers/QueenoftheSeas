@@ -77,7 +77,7 @@ Q.initCampaignVR = async () => {
   const camera = new T.PerspectiveCamera(65, 1, 0.05, 35);
   const reefTexture = new T.TextureLoader().load('assets/bg_coral_crown_bay_wrap.webp');
   reefTexture.colorSpace = T.SRGBColorSpace;
-  const reef = new T.Mesh(new T.SphereGeometry(18, 32, 16),
+  const reef = new T.Mesh(new T.SphereGeometry(18, 96, 48),
     new T.MeshBasicMaterial({ map: reefTexture, side: T.BackSide, color: 0xa8d0d8, toneMapped: false }));
   room.add(reef);
   room.add(new T.HemisphereLight(0xd8f5ff, 0x4e5a69, 2.2));
@@ -229,9 +229,25 @@ Q.initCampaignVR = async () => {
   const surface = new T.Vector3(), surfaceUp = new T.Vector3();
   let hasSurface = false, placeOnSurface = false;
   const isAR = () => mode === 'immersive-ar';
+  // Phones and tablets in AR: a screen button that is always there, so the player can never get stuck in AR.
+  const arOverlay = document.createElement('div');
+  arOverlay.id = 'xrOverlay';
+  arOverlay.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:60;display:none';
+  arOverlay.innerHTML = '<button type="button" style="pointer-events:auto;position:absolute;top:calc(env(safe-area-inset-top,0px) + 12px);left:12px;padding:10px 16px;border:3px solid #fff;border-radius:999px;background:linear-gradient(180deg,#5fd8ff,#1e86e8 55%,#1559c2);color:#fff;font:700 16px Fredoka,Nunito,sans-serif;text-shadow:0 2px 0 #0d3c82;box-shadow:0 4px 0 #0d3c82">‹ Map</button>';
+  document.body.append(arOverlay);
+  arOverlay.querySelector('button').addEventListener('click', e => { e.stopPropagation(); leaveToMap(); });
+  arOverlay.addEventListener('beforexrselect', e => e.preventDefault());   // taps on the button don't also hit the board
   const homeLabel = () => inQuestApp ? '‹ Expedition Map' : '‹ Back to Home';
+  async function leaveToMap() {
+    if (!session || returning) return;
+    returning = true;
+    draw(home, 'Returning…');
+    try { await session.end(); } catch { returning = false; draw(home, homeLabel()); }
+  }
   const requestHome = async () => {
     if (!session || returning) return;
+    // Phone/tablet AR has no headset map: always leave AR back to the page.
+    if (isAR() && !inQuestApp) return leaveToMap();
     // Inside the Quest app there is no page to go back to: open the map in VR instead of leaving it.
     if (inQuestApp) { U.showMap(); return; }
     returning = true;
@@ -822,7 +838,8 @@ Q.initCampaignVR = async () => {
       try {
         // A request that never answers used to leave the button locked forever ("nothing happens").
         requested = await withTimeout(xr.requestSession(sessionMode, {
-          optionalFeatures: ar ? ['hit-test', 'hand-tracking', 'plane-detection'] : ['hand-tracking']
+          optionalFeatures: ar ? ['hit-test', 'hand-tracking', 'plane-detection', 'dom-overlay'] : ['hand-tracking'],
+          ...(ar ? { domOverlay: { root: arOverlay } } : {})
         }), 12000);
         session = requested; mode = sessionMode; placed = false; returning = false;
         hasSurface = false; placeOnSurface = false;
@@ -835,6 +852,7 @@ Q.initCampaignVR = async () => {
         arControls.forEach(control => { control.mesh.visible = true; });
         draw(home, homeLabel());
         if (ar) requested.addEventListener('selectstart', arSelect);
+        arOverlay.style.display = ar && requested.domOverlayState ? 'block' : 'none';
         requested.addEventListener('end', () => {
           profile.show(false);
           window.JaniceGuide.stop();
@@ -844,8 +862,15 @@ Q.initCampaignVR = async () => {
           session = null;
           clearFx(); lastTime = 0;
           resetBoard3D();
-          if (returning) mapPending = true;
-          if (U.screen === 'vrmap') setTimeout(() => U.showMap(), 0);   // back on the page map
+          arOverlay.style.display = 'none';
+          const backToMap = returning || U.screen === 'vrmap';
+          returning = false; mode = '';
+          // Back on the page: fix the canvas size and show the map right away (never wait on a busy board).
+          setTimeout(() => {
+            const cv = renderer.domElement; if (cv.parentNode !== document.body || document.body.firstElementChild !== cv) document.body.prepend(cv);   // keep the canvas under the page UI
+            dispatchEvent(new Event('resize'));
+            if (backToMap) { if (Pop.open) Pop.close(); U.showMap(); }
+          }, 60);
           if (inQuestApp) U.say('Tap Play in VR or Play in AR to dive back in.', 4000);
         }, { once: true });
         // Keep a steady refresh rate on Quest (VRC.Quest.Performance.1) and spend fewer pixels at the edges.

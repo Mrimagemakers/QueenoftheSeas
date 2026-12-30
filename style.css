@@ -316,3 +316,38 @@ body:not(.onmap) #gMoves b{color:#ff4f8e;text-shadow:0 2px 0 #fff,0 3px 0 #b4174
 .rhead .rs{background:linear-gradient(#ff8a5c,#e0346c);color:#fff;box-shadow:0 0 0 2px #fff}
 .janice-profile-trigger{border:2.5px solid #fff!important;border-radius:999px!important;background:linear-gradient(180deg,#ffe37a,#ffb526 55%,#f07c10)!important;color:#fff!important;font-family:Fredoka,Nunito,sans-serif!important;font-weight:700!important;text-shadow:0 1px 0 #9a4a06;box-shadow:0 3px 0 #9a4a06!important}
 #goal .gcell b{color:#14508f!important;text-shadow:0 2px 0 #fff!important}body:not(.onmap) #gMoves b{color:#ff3f86!important}
+
+/* Phones: one compact row of candy tiles instead of stacked menu bars, so the map stays visible. */
+#navRow{display:contents}
+@media (max-width:640px), (max-height:500px){
+  body.onmap #navRow{display:flex;gap:8px;margin:8px 4px 2px;pointer-events:auto;flex:none}
+  body.onmap #navRow .voyage-nav{position:static!important;flex:1 1 0;min-width:0;min-height:0!important;margin:0;padding:6px 4px 7px!important;border-radius:18px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:3px;width:auto!important}
+  body.onmap #navRow .voyage-nav[hidden]{display:none}
+  body.onmap #navRow .nav-thumb{position:static!important;width:44px!important;height:44px!important;border-radius:12px;border:2px solid #fff}
+  body.onmap #navRow strong{font-size:12px!important;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  body.onmap #navRow span{display:none!important}
+  body.onmap #navRow .super-nav strong{white-space:normal}
+  .publisher-links a{display:none}
+  .publisher-links{margin:4px 0 0!important}
+  .janice-profile-trigger{padding:3px 12px!important;font-size:12px!important}
+  #top a.round[href="treasure-dive.html"],#sRankBox{display:none}
+  .round{width:34px!important;height:34px!important}
+  body.onmap #shelf{display:none}
+  body.onmap #wordmark .sub{display:none}
+  body.onmap .wm{font-size:clamp(20px,6vw,30px)}
+  .rhead{height:clamp(70px,12vh,110px)!important}
+}
+@media (max-height:500px){
+  body.land.onmap #navRow{grid-column:1;grid-row:3;align-self:start}
+  body.land.onmap .publisher-links{display:none}
+}
+@media (max-width:640px), (max-height:500px){
+  #mapnote{display:none}
+  #top{gap:4px!important;padding:0 6px 0 2px!important}
+  #top .badge{width:44px!important;height:44px!important;flex:none}
+  #top .stat img{width:20px;height:20px}
+  #top .stat b{font-size:15px}
+  #top .spacer{flex:1 1 0;min-width:0}
+}
+@media (max-height:500px){#top .spacer{display:none}}
+#gl{z-index:0}#ui{z-index:2}#bubble{z-index:3}
