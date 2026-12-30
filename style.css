@@ -351,3 +351,17 @@ body:not(.onmap) #gMoves b{color:#ff4f8e;text-shadow:0 2px 0 #fff,0 3px 0 #b4174
 }
 @media (max-height:500px){#top .spacer{display:none}}
 #gl{z-index:0}#ui{z-index:2}#bubble{z-index:3}
+/* Queen's Realm in candy gloss */
+body #realm{font-family:Fredoka,Nunito,sans-serif}
+body #realm h2{font-family:Fredoka,Nunito,sans-serif;font-weight:700;color:#fff;text-shadow:0 3px 0 #0d3c82,0 0 18px #5fd8ff88}
+body #realm .rp{background:linear-gradient(180deg,#ffe37a,#ffb526 55%,#f07c10);border:3px solid #fff;color:#fff;text-shadow:0 2px 0 #9a4a06;box-shadow:0 4px 0 #9a4a06;font-weight:700}
+body #realm .rclose{background:linear-gradient(180deg,#5fd8ff,#1e86e8 55%,#1559c2);border:3px solid #fff;color:#fff;text-shadow:0 2px 0 #0d3c82;box-shadow:0 4px 0 #0d3c82;border-radius:999px;font-weight:700}
+body #realm .rbar{background:#cfe6f5;border:2px solid #fff}
+body #realm .rbar i{background:linear-gradient(90deg,#ff7fb0,#ffd24a)}
+body #realm .ritem{background:linear-gradient(180deg,#ffffff,#e4f5ff);border:3px solid #fff;color:#14508f;box-shadow:0 4px 0 #1b6cc4,0 8px 14px #00204055;border-radius:18px}
+body #realm .ritem.done{border-color:#7dffb0;opacity:1;background:linear-gradient(180deg,#eafff2,#c8f7da)}
+body #realm .ritem button{background:linear-gradient(180deg,#9dff6a,#34c840 55%,#178f2e);color:#fff;text-shadow:0 2px 0 #0d5e1f;box-shadow:0 3px 0 #0d5e1f;border:2px solid #fff;border-radius:999px;font-weight:700}
+body #realm .ritem button:disabled{background:#c4ccd4;color:#fff;text-shadow:none;box-shadow:0 3px 0 #8c98a6}
+body #realm .rterr span{background:#ffffffd0;color:#14508f;border:2px solid #fff;font-weight:600}
+body #realm .rterr span.now{background:linear-gradient(#ff8ab8,#ff4f8e);color:#fff;border-color:#fff}
+body #realm .rhint{color:#fff;text-shadow:0 1px 2px #0008}

@@ -227,14 +227,15 @@ function environment({ bg = 'bg_coral_crown_bay', sand = 0xd9c08c, fog = 0x0a5a7
   const rim = new T.DirectionalLight(glow, 1.0); rim.position.set(3, 2, -4); root.add(rim);
   if (sky) {
     const tex = new T.TextureLoader().load(`assets/${bg}.webp`); tex.colorSpace = T.SRGBColorSpace;
-    const dome = new T.Mesh(new T.SphereGeometry(30, 32, 16), new T.MeshBasicMaterial({ map: tex, side: T.BackSide, color: 0x6d93a3, fog: false, toneMapped: false }));
+    const dome = new T.Mesh(new T.SphereGeometry(30, 32, 16), new T.MeshBasicMaterial({ map: tex, side: T.BackSide, color: 0xb8dce6, fog: false, toneMapped: false }));
     dome.rotation.y = Math.PI * 0.5; root.add(dome);
   }
   // sandy seabed with a few dunes
   const geo = new T.CircleGeometry(radius, 64, 0, Math.PI * 2); const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), y = pos.getY(i), d = Math.hypot(x, y) / radius; pos.setZ(i, Math.sin(x * 2.1) * Math.cos(y * 1.7) * 0.05 - Math.pow(d, 6) * 0.35); }
   geo.computeVertexNormals();
-  const floor = new T.Mesh(geo, mat(sand, { r: 1 })); floor.rotation.x = -Math.PI / 2; root.add(floor);
+  const sandC = new T.Color(sand).offsetHSL(0, 0.18, -0.04);
+  const floor = new T.Mesh(geo, mat(sandC, { r: 0.85 })); floor.rotation.x = -Math.PI / 2; root.add(floor);
   const outer = new T.Mesh(new T.RingGeometry(radius * 0.98, 24, 48), mat(new T.Color(sand).multiplyScalar(0.55), { r: 1 })); outer.rotation.x = -Math.PI / 2; outer.position.y = -0.33; root.add(outer);
   // light rays
   const rayMat = new T.MeshBasicMaterial({ color: 0xbff6ff, transparent: true, opacity: 0.07, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false });
@@ -249,7 +250,7 @@ function environment({ bg = 'bg_coral_crown_bay', sand = 0xd9c08c, fog = 0x0a5a7
   const fishM = mat(0xffc04a, { r: 0.5, m: 0.2 }), fishes = new T.Group(); root.add(fishes);
   for (let i = 0; i < 14; i++) { const f = new T.Mesh(new T.ConeGeometry(0.045, 0.16, 6), fishM); f.rotation.z = -Math.PI / 2; const h = new T.Group(); h.add(f); h.userData = { a: i * 0.4, r: 2.6 + (i % 3) * 0.2, y: 1.6 + (i % 4) * 0.15 }; fishes.add(h); }
   tickers.push((t) => fishes.children.forEach(h => { const a = h.userData.a + t * 0.35; h.position.set(Math.cos(a) * h.userData.r, h.userData.y + Math.sin(t * 2 + a) * 0.05, Math.sin(a) * h.userData.r); h.rotation.y = -a; }));
-  root.userData.fog = new T.FogExp2(fog, 0.06);
+  root.userData.fog = new T.FogExp2(new T.Color(fog).offsetHSL(0, 0.1, 0.06), 0.035);
   root.userData.tick = (t, dt) => tickers.forEach(f => f(t, dt));
   return root;
 }
