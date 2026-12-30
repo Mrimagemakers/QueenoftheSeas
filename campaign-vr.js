@@ -75,10 +75,10 @@ Q.initCampaignVR = async () => {
   renderer.xr.setFramebufferScaleFactor(0.8);
   const room = new T.Scene();
   const camera = new T.PerspectiveCamera(65, 1, 0.05, 35);
-  const reefTexture = new T.TextureLoader().load('assets/bg_coral_crown_bay.webp');
+  const reefTexture = new T.TextureLoader().load('assets/bg_coral_crown_bay_wrap.webp');
   reefTexture.colorSpace = T.SRGBColorSpace;
   const reef = new T.Mesh(new T.SphereGeometry(18, 32, 16),
-    new T.MeshBasicMaterial({ map: reefTexture, side: T.BackSide, color: 0x557580, toneMapped: false }));
+    new T.MeshBasicMaterial({ map: reefTexture, side: T.BackSide, color: 0xa8d0d8, toneMapped: false }));
   room.add(reef);
   room.add(new T.HemisphereLight(0xd8f5ff, 0x4e5a69, 2.2));
   const janiceLight = new T.DirectionalLight(0xffebd2, 2.0);
@@ -86,8 +86,8 @@ Q.initCampaignVR = async () => {
   room.add(janiceLight);
   const edge=new T.DirectionalLight(0x62eaff,1.25);
   edge.position.set(-2,2,-4); room.add(edge);
-  room.environment=S.scene.environment; room.environmentIntensity=.38;
-  const haze=new T.FogExp2(0x106785,.033);
+  room.environment=S.scene.environment; room.environmentIntensity=.6;
+  const haze=new T.FogExp2(0x1a8fc0,.022);
   const drift=new T.BufferGeometry(), coords=[];
   for(let i=0;i<260;i++) coords.push(Math.random()*16-8,Math.random()*9-5,-4-Math.random()*10);
   drift.setAttribute('position',new T.Float32BufferAttribute(coords,3));
@@ -135,23 +135,32 @@ Q.initCampaignVR = async () => {
     const texture = new T.CanvasTexture(canvas);
     texture.colorSpace = T.SRGBColorSpace;
     const mesh = new T.Mesh(new T.PlaneGeometry(width, height),
-      new T.MeshBasicMaterial({ map: texture, toneMapped: false }));
+      new T.MeshBasicMaterial({ map: texture, toneMapped: false, transparent: true }));
     station.add(mesh);
     return { mesh, canvas, texture, context: canvas.getContext('2d') };
   };
   const hud = makePanel(1.6, 0.20, 1024, 128);
   const home = makePanel(0.9, 0.22, 512, 128);
+  // Candy-gloss VR panels: white rim, juicy blue lacquer, gloss band, rounded type.
   const draw = ({ canvas, context: g, texture }, title, subtitle) => {
-    const { width, height } = canvas;
-    g.fillStyle = '#102e3d'; g.fillRect(0, 0, width, height);
-    g.strokeStyle = '#d6b976'; g.lineWidth = 6; g.strokeRect(4, 4, width - 8, height - 8);
-    g.fillStyle = '#ffefc9'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.font = 'bold 42px sans-serif';
-    g.fillText(title, width / 2, subtitle ? height * 0.35 : height / 2, width - 36);
-    if (subtitle) {
-      g.font = '28px sans-serif';
-      g.fillText(subtitle, width / 2, height * 0.75, width - 36);
-    }
+    const { width: w, height: h } = canvas, r = Math.min(h * 0.42, 48);
+    g.clearRect(0, 0, w, h);
+    const box = (x, y, bw, bh, rr) => { g.beginPath(); g.roundRect(x, y, bw, bh, rr); };
+    box(3, 8, w - 6, h - 11, r); g.fillStyle = '#0d3c82'; g.fill();
+    box(3, 3, w - 6, h - 11, r); g.fillStyle = '#ffffff'; g.fill();
+    box(9, 9, w - 18, h - 23, r - 6);
+    const gr = g.createLinearGradient(0, 9, 0, h - 14); gr.addColorStop(0, '#5fd8ff'); gr.addColorStop(0.55, '#1e86e8'); gr.addColorStop(1, '#1559c2');
+    g.fillStyle = gr; g.fill();
+    g.save(); g.clip();
+    box(16, 12, w - 32, (h - 23) * 0.42, r - 12);
+    const gl = g.createLinearGradient(0, 12, 0, 12 + (h - 23) * 0.42); gl.addColorStop(0, 'rgba(255,255,255,.6)'); gl.addColorStop(1, 'rgba(255,255,255,.06)');
+    g.fillStyle = gl; g.fill(); g.restore();
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    const ink = (txt, px, y, wt = 700) => { g.font = `${wt} ${px}px Fredoka, Nunito, sans-serif`; g.lineWidth = px * 0.18; g.strokeStyle = '#0d3c82'; g.strokeText(txt, w / 2, y, w - 40); g.fillStyle = '#ffffff'; g.fillText(txt, w / 2, y, w - 40); };
+    const ty = (h - 11) / 2;
+    if (subtitle) { ink(title, Math.min(44, h * 0.3), ty - h * 0.14); if (subtitle.trim()) { g.font = `600 ${Math.min(28, h * 0.2)}px Fredoka, Nunito, sans-serif`; g.fillStyle = '#e8f8ff'; g.fillText(subtitle, w / 2, ty + h * 0.2, w - 40); } }
+    else ink(title, Math.min(46, h * 0.36), ty);
+    g.fillStyle = '#ffffff';
     texture.needsUpdate = true;
   };
 
@@ -602,7 +611,29 @@ Q.initCampaignVR = async () => {
   }
   let lastTime = 0;
   let cinematic = false;   // trailer filming: hide panels, beams and pointers
-  Q.mrDebug = { cinematic: on => { cinematic = !!on; }, table: on => { tableMode = !!on; }, fx: () => fx.length, planes: () => planes.length, zoom: v => setZoom(v) };
+  Q.mrDebug = { cinematic: on => { cinematic = !!on; }, table: on => { tableMode = !!on; }, fx: () => fx.length, planes: () => planes.length, zoom: v => setZoom(v),
+    // Store-media helper: render the room + board as six cube faces from the player's head (data URLs).
+    cube360: (size = 1536) => {
+      const rt = new T.WebGLRenderTarget(size, size, { colorSpace: T.SRGBColorSpace });
+      const cam = new T.PerspectiveCamera(90, 1, 0.03, 200);
+      renderer.xr.getCamera().getWorldPosition(cam.position);
+      const faces = [[[0,0,-1],[0,1,0]],[[1,0,0],[0,1,0]],[[0,0,1],[0,1,0]],[[-1,0,0],[0,1,0]],[[0,1,0],[0,0,1]],[[0,-1,0],[0,0,-1]]];
+      const xrOn = renderer.xr.enabled, auto = renderer.autoClear, prev = renderer.getRenderTarget(); renderer.xr.enabled = false;
+      const out = [], buf = new Uint8Array(size * size * 4), cv = document.createElement('canvas'); cv.width = cv.height = size;
+      const g = cv.getContext('2d'), img = g.createImageData(size, size);
+      try {
+        for (const [d, up] of faces) {
+          cam.up.set(...up); cam.lookAt(cam.position.x + d[0], cam.position.y + d[1], cam.position.z + d[2]); cam.updateMatrixWorld(true);
+          renderer.setRenderTarget(rt); renderer.autoClear = true; renderer.clear(); renderer.render(room, cam);
+          renderer.autoClear = false; savedClip.copy(S.clipPlane); S.clipPlane.applyMatrix4(boardMatrix);
+          renderer.render(S.scene, cam); S.clipPlane.copy(savedClip);
+          renderer.readRenderTargetPixels(rt, 0, 0, size, size, buf);
+          for (let y = 0; y < size; y++) img.data.set(buf.subarray((size - 1 - y) * size * 4, (size - y) * size * 4), y * size * 4);
+          g.putImageData(img, 0, 0); out.push(cv.toDataURL('image/png'));
+        }
+      } finally { renderer.setRenderTarget(prev); rt.dispose(); renderer.xr.enabled = xrOn; renderer.autoClear = auto; }
+      return out;
+    } };
 
   Q.renderCampaignVR = frame => {
     if (!frame || !session) {

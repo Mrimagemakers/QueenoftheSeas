@@ -7,7 +7,7 @@ const Q = window.QOS = {};
 Q.N = 8; Q.TYPES = 13;
 Q.NAMES = ['amethyst', 'emerald', 'sapphire', 'pearl', 'gold compass'];
 Q.PLURAL = ['amethysts', 'emeralds', 'sapphires', 'pearls', 'gold compasses'];
-Q.HEX = [0xa45cff, 0x18c97f, 0x2f6dff, 0xf4eee4, 0xe2b04a];
+Q.HEX = [0x9a1cf0, 0x08b84a, 0x1a63f0, 0xfff6ee, 0xffb21a];
 Q.CSS = ['#b980ff', '#38e09a', '#6a9bff', '#f4efe6', '#f0c35a'];
 Q.fmt = (n) => Math.round(n).toLocaleString('en-US');
 Q.clamp = (v, a, b) => Math.max(a, Math.min(b, v));

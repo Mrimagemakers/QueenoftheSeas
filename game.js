@@ -62,7 +62,7 @@ async function boot() {
   ]);
   const tuneP = mb?.tune ? mb.tune() : Q.tuneFromFile();
   const fontsP = Promise.race([
-    Promise.all([document.fonts?.load('900 30px Cinzel'), document.fonts?.load('800 16px Nunito'), document.fonts?.load('700 16px Nunito')]),
+    Promise.all([document.fonts?.load('900 30px Cinzel'), document.fonts?.load('700 30px Fredoka'), document.fonts?.load('800 16px Nunito'), document.fonts?.load('700 16px Nunito')]),
     new Promise(r => setTimeout(r, 2500))
   ]).catch(() => {});
   Q.T = Object.assign(Q.T, await tuneP); await fontsP;

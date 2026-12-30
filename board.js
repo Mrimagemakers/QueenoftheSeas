@@ -75,14 +75,20 @@ B.drawPanel = (force) => {
   // deep glass behind the cells
   const rr = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
   rr(ox - C * 0.12, oy - C * 0.12, N * C + C * 0.24, rowsTall * C + C * 0.24, C * 0.3);
-  const gr = g.createLinearGradient(0, oy, 0, oy + rowsTall * C); gr.addColorStop(0, '#152f48'); gr.addColorStop(1, '#101d33');
+  const gr = g.createLinearGradient(0, oy, 0, oy + rowsTall * C); gr.addColorStop(0, 'rgba(14,62,112,.86)'); gr.addColorStop(1, 'rgba(8,34,74,.9)');
   g.fillStyle = gr; if (!B.level || B.level.shape === 'rectangle') g.fill();
   for (let c = 0; c < N; c++) for (let r = 0; r < N; r++) {
     if (!B.active(r, c)) continue;
     const x = ox + c * C, y = oy + (B.level?.brick && c % 2 ? C * 0.5 : 0) + r * C;
     rr(x + C * 0.05, y + C * 0.05, C * 0.9, C * 0.9, C * 0.2);
-    g.fillStyle = (r + c) % 2 ? '#25455a' : '#1b354c'; g.fill();
-    g.lineWidth = 1 * u; g.strokeStyle = '#83a8bb45'; g.stroke();
+    g.fillStyle = 'rgba(8,30,78,.82)'; g.fill();
+    const cg = g.createLinearGradient(0, y, 0, y + C);
+    if ((r + c) % 2) { cg.addColorStop(0, 'rgba(90,190,255,.34)'); cg.addColorStop(1, 'rgba(50,130,220,.22)'); }
+    else { cg.addColorStop(0, 'rgba(50,130,220,.18)'); cg.addColorStop(1, 'rgba(30,90,180,.12)'); }
+    g.fillStyle = cg; g.fill();
+    g.lineWidth = 1.2 * u; g.strokeStyle = 'rgba(200,245,255,.35)'; g.stroke();
+    // glass sheen on the top of each tile
+    rr(x + C * 0.1, y + C * 0.08, C * 0.8, C * 0.22, C * 0.11); g.fillStyle = 'rgba(255,255,255,.10)'; g.fill();
   }
   // Shaped boards use the gold cell outlines instead of a rectangular surround.
   if (!B.level || B.level.shape === 'rectangle') {
@@ -109,7 +115,7 @@ B.drawPanel = (force) => {
   else { B.panelTex?.dispose(); B.panelTex = new TH.CanvasTexture(cv); B.panelTex.colorSpace = TH.SRGBColorSpace; B.panelMat.map = B.panelTex; B.panelMat.needsUpdate = true; }
   B.panelTex.needsUpdate = true;
 };
-B.fit = (cell) => { const n = cell.node; n.userData.base = B.cs * 0.43; n.scale.setScalar(n.userData.base); };
+B.fit = (cell) => { const n = cell.node; n.userData.base = B.cs * 0.465; n.scale.setScalar(n.userData.base); };
 B.makeNode = (cell, r, c, yOff = 0) => {
   const n = S.makePiece(cell.t, cell.sp, true); cell.node = n;
   n.position.set(B.X(c), B.Y(r, c) + yOff, 0); B.pieces.add(n); B.fit(cell); return n;

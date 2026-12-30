@@ -13,7 +13,7 @@ S.init = (canvas) => {
   r.setClearAlpha(1);
   r.setPixelRatio(S.dpr);
   r.outputColorSpace = TH.SRGBColorSpace;
-  r.toneMapping = TH.ACESFilmicToneMapping; r.toneMappingExposure = 0.93;
+  r.toneMapping = TH.ACESFilmicToneMapping; r.toneMappingExposure = 1.0;
   r.localClippingEnabled = true;
   S.scene = new TH.Scene();
   S.camera = new TH.PerspectiveCamera(S.FOV, 1, 10, 20000);
@@ -31,9 +31,9 @@ S.init = (canvas) => {
   hdr.mapping=TH.EquirectangularReflectionMapping; hdr.needsUpdate=true;
   S.scene.environment=pm.fromEquirectangular(hdr).texture;
   hdr.dispose(); pm.dispose();
-  S.scene.environmentIntensity = 0.8;
+  S.scene.environmentIntensity = 1.15;
   const hemi = new TH.HemisphereLight(0xcff6ff, 0x123a52, .85); S.scene.add(hemi);
-  const key = new TH.DirectionalLight(0xffeadc, 1.46); key.position.set(-0.6, 1, 1.4); S.scene.add(key);
+  const key = new TH.DirectionalLight(0xfff1e0, 1.75); key.position.set(-0.6, 1, 1.4); S.scene.add(key);
   const rim = new TH.DirectionalLight(0x7bdedd, 0.43); rim.position.set(.6,.4,-1);
   const fill=new TH.DirectionalLight(0x91d9ff,.54);
   fill.position.set(1,-.35,1); S.scene.add(fill);
@@ -53,7 +53,7 @@ S.init = (canvas) => {
     try {
       const c = S.composer = new TH.EffectComposer(r,new TH.WebGLRenderTarget(1,1,{type:TH.HalfFloatType,samples:S.softShadows?Math.min(4,r.capabilities.maxSamples):0}));
       c.addPass(new TH.RenderPass(S.scene, S.camera));
-      S.bloom = new TH.UnrealBloomPass(new TH.Vector2(256, 256), Q.T.bloom_strength ?? 0.21, 0.36, 1.12);
+      S.bloom = new TH.UnrealBloomPass(new TH.Vector2(256, 256), Q.T.bloom_strength ?? 0.3, 0.42, 1.02);
       c.addPass(S.bloom);
       c.addPass(new TH.OutputPass());
     } catch (e) { console.warn('bloom off', e); S.composer = null; }
@@ -133,6 +133,7 @@ void main(){
   float rays=pow(.5+.5*sin(shaft*39.+time*.31+sin(shaft*22.-time*.18)),4.);
   rays*=.6+.4*sin(shaft*124.+time*.45);
   c=pow(max(c,vec3(0.)),vec3(1.055))*vec3(1.04,1.08,1.1);
+  float lum=dot(c,vec3(.299,.587,.114)); c=max(mix(vec3(lum),c,1.38),vec3(0.))*1.14+vec3(0.,.012,.03);   // vibrant grade
   c+=vec3(.115,.26,.29)*rays*uv.y*uv.y;
   vec2 p=vec2(vUv.x*aspect,vUv.y)*36.;
   p.y-=time*.38; p.x+=.19*sin(time*.5+p.y*.22);
@@ -290,17 +291,18 @@ function makeSet(clip) {
   finish ||= nacre();
   const planes = clip ? [S.clipPlane] : null;
   const M = (o, phys = true) => { const m = phys ? new TH.MeshPhysicalMaterial(o) : new TH.MeshStandardMaterial(o); if (planes) m.clippingPlanes = planes; return m; };
-  const gem = (hex, extra = {}) => M({ ...finish, color: hex, metalness: 0.12, roughness: 0.43, clearcoat: 0.13, clearcoatRoughness: 0.31, flatShading: true,
-    emissive: hex, emissiveIntensity: 0.035, envMapIntensity: 0.42, specularIntensity: 0.24, ior: 1.6, ...extra });
+  // Candy-gloss finish: hard clear lacquer over saturated colour, smooth highlights, a little inner glow.
+  const gem = (hex, extra = {}) => M({ ...finish, normalScale: new TH.Vector2(.06, .06), color: hex, metalness: 0, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.03,
+    emissive: hex, emissiveIntensity: 0.03, envMapIntensity: 0.6, specularIntensity: 0.7, ior: 1.5, ...extra });
   const set = {
-    creatures: Q.HEX.map(h => gem(h, { roughness: 0.29, clearcoat: 0.19, clearcoatRoughness: 0.38 })),
+    creatures: Q.HEX.map(h => gem(h)),
     eye: M({color:0x052538,roughness:0.2},false),
-    gem: [gem(0xb342d6, { iridescence: 0.22, iridescenceIOR: 1.5 }),
-      gem(0x0ca961, { roughness: 0.4, clearcoat: 0.16 }),
-      gem(0x2368ed, { roughness: 0.4, clearcoat: 0.17 })],
+    gem: [gem(0x9a1cf0, { iridescence: 0.3, iridescenceIOR: 1.5 }),
+      gem(0x05a83e, { flatShading: true }),
+      gem(0x1554e6, { flatShading: true })],
     pearl: M({ ...finish, color: 0xe9d9c9, roughness: 0.31, metalness: 0, iridescence: 0.42, iridescenceIOR: 1.65, iridescenceThicknessRange: [180, 620],
-      sheen: 0.6, sheenColor: new TH.Color(0xffd2ec), sheenRoughness: 0.4, clearcoat: 0.27, clearcoatRoughness: 0.28, envMapIntensity: 0.68 }),
-    gold: M({ ...finish, color: 0xf0ac43, metalness: 0.56, roughness: 0.38, envMapIntensity: 0.85 }, false),
+      sheen: 0.8, sheenColor: new TH.Color(0xffd2ec), sheenRoughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.1 }),
+    gold: M({ ...finish, color: 0xffbf3a, metalness: 0.7, roughness: 0.22, envMapIntensity: 1.25 }, false),
     goldDark: M({ ...finish, color: 0x765937, metalness: 0.8, roughness: 0.52 }, false),
     face: M({ ...finish, color: 0xffffff, metalness: 0.55, roughness: 0.42, map: null }, false),
     needle: M({ ...finish, color: 0xd8452f, metalness: 0.6, roughness: 0.3, emissive: 0x501008, emissiveIntensity: 0.4 }, false),

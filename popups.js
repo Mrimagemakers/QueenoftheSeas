@@ -23,43 +23,35 @@ function goldGrad(g, y0, y1) {
   gr.addColorStop(0, '#fff6cf'); gr.addColorStop(0.4, '#f0c35a'); gr.addColorStop(0.62, '#b27a1e'); gr.addColorStop(0.82, '#ffe7a0'); gr.addColorStop(1, '#a8701c');
   return gr;
 }
-// Sculpted enamel controls: metal casing, recessed face and a restrained light sweep.
+// Candy-gloss controls: juicy colour, a hard white gloss on the top half, a chunky bottom lip.
 const BTN = {
-  gold: { a: '#378b69', b: '#226449', c: '#173e33', ink: '#fff4d5', rim: true },
-  aqua: { a: '#427c98', b: '#305e7b', c: '#213a58', ink: '#edfaff', rim: true },
-  coral: { a: '#ff8977', b: '#cb4f64', c: '#852f57', ink: '#fff2de', rim: true },
-  dim: { a: '#697b81', b: '#46575e', c: '#303e47', ink: '#d0dade', rim: false }
+  gold: { a: '#9dff6a', b: '#34c840', c: '#178f2e', lip: '#0d5e1f', ink: '#ffffff', stroke: '#0f5a20' },
+  aqua: { a: '#8be4ff', b: '#2f9cf5', c: '#1c63d0', lip: '#123f8c', ink: '#ffffff', stroke: '#123f8c' },
+  coral: { a: '#ffc06e', b: '#ff6f5e', c: '#e0346c', lip: '#8f1d46', ink: '#ffffff', stroke: '#8f1d46' },
+  dim: { a: '#c4ccd4', b: '#8c98a6', c: '#66717f', lip: '#3e4651', ink: '#f4f7fa', stroke: '#3e4651' }
 };
 function buttonMesh(label, w, h, style = 'gold', sub) {
   const u = S.dpr * 2, W = Math.round(w * u), H = Math.round(h * u), st = BTN[style] || BTN.gold;
   const tex = S.canvasTex(W, H, (g) => {
     const box = (x, y, bw, bh, r) => { g.beginPath(); g.roundRect(x*u,y*u,bw*u,bh*u,r*u); };
     const grad = (stops, y0=0, y1=H) => { const gr=g.createLinearGradient(0,y0,0,y1); stops.forEach(([at,col])=>gr.addColorStop(at,col)); return gr; };
-    const r = Math.min(14, h * .26);
-    // Lower edge establishes depth without a plastic bubble highlight.
-    box(2,5,w-4,h-7,r); g.fillStyle='#021a25';g.fill();
-    box(2,1,w-4,h-7,r);g.fillStyle=st.rim ? grad([[0,'#fff0b9'],[.20,'#c99a4f'],[.48,'#8b602c'],[.72,'#e9c779'],[1,'#855528']]) : '#7c8c90';g.fill();
-    box(4,3,w-8,h-11,r-2);g.fillStyle='#142b34';g.fill();
-    box(5,4,w-10,h-13,r-3);g.fillStyle=grad([[0,st.a],[.48,st.b],[1,st.c]]);g.fill();
-    g.save();g.clip();
-    const light=g.createRadialGradient(W*.3,0,0,W*.3,0,W*.65);
-    light.addColorStop(0,'rgba(230,255,243,.35)');light.addColorStop(1,'rgba(210,255,242,0)');
-    g.fillStyle=light;g.fillRect(0,0,W,H);
-    g.strokeStyle='rgba(198,242,231,.15)';g.lineWidth=.6*u;
-    // Fine engraved wave lines on the enamel.
-    for(let i=0;i<3;i++){g.beginPath();g.moveTo(W*.57,H*(.65+i*.08));g.bezierCurveTo(W*.72,H*(.2+i*.08),W*.8,H*(1+i*.05),W,H*(.45+i*.09));g.stroke();}
+    const r = Math.min(h * .45, 24);
+    box(2,6,w-4,h-8,r); g.fillStyle='rgba(0,20,40,.35)'; g.fill();               // soft drop
+    box(2,4,w-4,h-8,r); g.fillStyle=st.lip; g.fill();                             // chunky lip
+    box(2,1,w-4,h-9,r); g.fillStyle='#ffffff'; g.fill();                          // white candy rim
+    box(4.5,3,w-9,h-13.5,r-2); g.fillStyle=grad([[0,st.a],[.5,st.b],[1,st.c]],3*u,(h-10)*u); g.fill();
+    g.save(); g.clip();
+    box(8,4.5,w-16,(h-14)*.46,r-5); g.fillStyle=grad([[0,'rgba(255,255,255,.75)'],[1,'rgba(255,255,255,.12)']],4*u,(4+(h-14)*.46)*u); g.fill();
+    g.beginPath(); g.ellipse((w*.16)*u,(h*.26)*u,5*u,2.6*u,-.4,0,7); g.fillStyle='rgba(255,255,255,.9)'; g.fill();
     g.restore();
-    box(6,5,w-12,h-15,r-4);g.lineWidth=.6*u;g.strokeStyle='rgba(225,255,244,.35)';g.stroke();
-    let fs = H*.34;
-    g.font=`900 ${fs}px Nunito, sans-serif`;
-    while(g.measureText(label).width > W*.79 && fs>8*u){fs-=.5*u;g.font=`900 ${fs}px Nunito, sans-serif`;}
-    g.textAlign='center';g.textBaseline='middle';
-    g.shadowColor='#011823';g.shadowOffsetY=1.4*u;g.shadowBlur=1.5*u;
-    g.fillStyle=st.ink;g.fillText(label,W/2,H/2-2*u);g.shadowBlur=0;g.shadowOffsetY=0;
-    // Tiny metal studs keep the silhouette clean and jewel-like.
-    if(w>180 && st.rim) for(const x of [13,w-13]){
-      g.beginPath();g.arc(x*u,(h/2-2)*u,1.4*u,0,Math.PI*2);g.fillStyle='#eed698';g.fill();
-    }
+    let fs = H*.4;
+    const ff = px => `700 ${px}px Fredoka, Nunito, sans-serif`;
+    g.font=ff(fs);
+    while(g.measureText(label).width > W*.8 && fs>8*u){fs-=.5*u;g.font=ff(fs);}
+    g.textAlign='center';g.textBaseline='middle'; g.lineJoin='round';
+    const ty=(h-9)/2*u+1.5*u;
+    g.lineWidth=fs*.2; g.strokeStyle=st.stroke; g.strokeText(label,W/2,ty);
+    g.fillStyle=st.ink; g.fillText(label,W/2,ty);
   });
   const m = new TH.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false });
   const mesh = new TH.Mesh(S.G.plane, m); mesh.scale.set(w, h, 1); mesh.userData.w = w; mesh.userData.h = h; mesh.renderOrder = 12;
@@ -72,7 +64,7 @@ async function build(spec) {
   const cw = Math.min(W * 0.94, spec.width || 440), s = cw / 440;
   const pad = 26 * s, inner = cw - pad * 2;
   const meas = document.createElement('canvas').getContext('2d');
-  const font = (w, px, fam = 'Nunito, sans-serif') => `${w} ${px}px ${fam}`;
+  const font = (w, px, fam = 'Fredoka, Nunito, sans-serif') => `${w} ${px}px ${fam}`;
   // resolve any images first
   for (const it of spec.items) if (it.src) it.img = await Q.img(it.src);
   const frame = await Q.img('assets/board_frame.webp');
@@ -81,8 +73,8 @@ async function build(spec) {
   let y = pad + 40 * s;
   for (const it of spec.items) {
     let h = 0;
-    if (it.k === 'eyebrow') { it.px = 12 * s; meas.font = font(800, it.px, 'Cinzel, serif'); it.lines = wrap(meas, it.text.toUpperCase(), inner); h = it.lines.length * it.px * 1.35; }
-    else if (it.k === 'title') { it.px = (it.size || 30) * s; meas.font = font(900, it.px); it.lines = wrap(meas, it.text, inner); h = it.lines.length * it.px * 1.12 + 4 * s; }
+    if (it.k === 'eyebrow') { it.px = 12 * s; meas.font = font(600, it.px); it.lines = wrap(meas, it.text.toUpperCase(), inner); h = it.lines.length * it.px * 1.35; }
+    else if (it.k === 'title') { it.px = (it.size || 30) * s; meas.font = font(700, it.px); it.lines = wrap(meas, it.text, inner); h = it.lines.length * it.px * 1.12 + 4 * s; }
     else if (it.k === 'text') { it.px = (it.size || 16) * s; meas.font = font(it.weight || 700, it.px); it.lines = wrap(meas, it.text, inner); h = it.lines.length * it.px * 1.3; }
     else if (it.k === 'space') h = (it.h || 10) * s;
     else if (it.k === 'image') { it.w = Math.min(inner, (it.w || 300) * s); it.ih = it.img ? it.w * (it.ratio || it.img.height / it.img.width) : it.w * 0.6; h = it.ih; }
@@ -99,12 +91,13 @@ async function build(spec) {
   const R = 22 * s;
   g.save(); g.beginPath(); g.roundRect(4, 4, cw - 8, ph - 8, R); g.clip();
   const enamel = g.createLinearGradient(0, 0, 0, ph);
-  enamel.addColorStop(0, '#dbc9a9');
-  enamel.addColorStop(1, '#b6c7cf');
+  enamel.addColorStop(0, '#fffdf6');
+  enamel.addColorStop(0.55, '#eef9ff');
+  enamel.addColorStop(1, '#c9ecff');
   g.fillStyle = enamel;
   g.fillRect(0, 0, cw, ph);
   const vg = g.createRadialGradient(cw / 2, ph / 2, Math.min(cw, ph) * 0.3, cw / 2, ph / 2, Math.max(cw, ph) * 0.75);
-  vg.addColorStop(0, 'rgba(255,252,240,.16)'); vg.addColorStop(1, 'rgba(130,155,150,.12)'); g.fillStyle = vg; g.fillRect(0, 0, cw, ph);
+  vg.addColorStop(0, 'rgba(255,255,255,.2)'); vg.addColorStop(1, 'rgba(80,170,230,.14)'); g.fillStyle = vg; g.fillRect(0, 0, cw, ph);
   g.restore();
   g.beginPath(); g.roundRect(4, 4, cw - 8, ph - 8, R); g.lineWidth = 7 * s + 3; g.strokeStyle = '#4a2f0a'; g.stroke();
   g.beginPath(); g.roundRect(4, 4, cw - 8, ph - 8, R); g.lineWidth = 7 * s; g.strokeStyle = goldGrad(g, 0, ph); g.stroke();
@@ -117,9 +110,9 @@ async function build(spec) {
   // contents
   const props = [], buttons = [], updaters = [];
   for (const { it, y: iy, h } of lay) {
-    if (it.k === 'eyebrow') { g.font = font(800, it.px, 'Cinzel, serif'); g.fillStyle = it.color || '#7a4c12'; g.textAlign = 'center'; g.textBaseline = 'top'; it.lines.forEach((l, i) => g.fillText(l.split('').join(String.fromCharCode(8202)), cw / 2, iy + i * it.px * 1.35)); }
+    if (it.k === 'eyebrow') { g.font = font(600, it.px); g.fillStyle = it.color || '#1d7fb8'; g.textAlign = 'center'; g.textBaseline = 'top'; it.lines.forEach((l, i) => g.fillText(l.split('').join(String.fromCharCode(8202)), cw / 2, iy + i * it.px * 1.35)); }
     else if (it.k === 'title') {
-      g.font = font(900, it.px); g.textAlign = 'center'; g.textBaseline = 'top'; g.lineJoin = 'round';
+      g.font = font(700, it.px); g.textAlign = 'center'; g.textBaseline = 'top'; g.lineJoin = 'round';
       it.lines.forEach((l, i) => { const ly = iy + i * it.px * 1.12; g.lineWidth = it.px * 0.14; g.strokeStyle = '#3b2306'; g.strokeText(l, cw / 2, ly); g.fillStyle = it.color || goldGrad(g, ly, ly + it.px); g.fillText(l, cw / 2, ly); });
     }
     else if (it.k === 'text') { g.font = font(it.weight || 700, it.px); g.fillStyle = it.color || '#3b2a14'; g.textAlign = it.align || 'center'; g.textBaseline = 'top'; it.lines.forEach((l, i) => g.fillText(l, it.align === 'left' ? pad : cw / 2, iy + i * it.px * 1.3)); }
@@ -148,7 +141,7 @@ async function build(spec) {
       const x0 = pad;
       g.beginPath(); g.roundRect(x0, iy + 2 * s, inner, it.rh - 4 * s, 14 * s); g.fillStyle = 'rgba(255,250,235,.55)'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = 'rgba(122,82,22,.55)'; g.stroke();
       if (it.img) g.drawImage(it.img, x0 + 6 * s, iy + 6 * s, it.rh - 12 * s, it.rh - 12 * s);
-      g.textAlign = 'left'; g.textBaseline = 'top'; g.fillStyle = '#3b2306'; g.font = font(900, 15 * s, 'Cinzel, serif');
+      g.textAlign = 'left'; g.textBaseline = 'top'; g.fillStyle = '#3b2306'; g.font = font(700, 16 * s);
       g.fillText(it.title, x0 + it.rh, iy + 10 * s);
       g.font = font(700, 13 * s); g.fillStyle = '#5a4020'; it.lines.forEach((l, i) => g.fillText(l, x0 + it.rh, iy + 30 * s + i * 15 * s));
       const m = buttonMesh(it.btn.label, 112 * s, 40 * s, it.btn.disabled ? 'dim' : 'aqua');

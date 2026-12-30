@@ -1,5 +1,6 @@
 @font-face{font-family:'Cinzel';font-style:normal;font-weight:400 900;font-display:swap;src:url(assets/cinzel.woff2) format('woff2')}
 @font-face{font-family:'Nunito';font-style:normal;font-weight:200 1000;font-display:swap;src:url(assets/nunito.woff2) format('woff2')}
+@font-face{font-family:'Fredoka';font-style:normal;font-weight:300 700;font-display:swap;src:url(assets/fredoka.woff2) format('woff2')}
 :root{--colw:100vw;--gold1:#fff1b8;--gold2:#e9b949;--gold3:#9a6a1c;--ink:#2b1d0e;--navy:#062e43}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:#041a2a;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;font-family:Nunito,system-ui,sans-serif}
@@ -257,7 +258,7 @@ body.land.onmap .voyage-nav{min-height:52px}body.land.onmap .challenge-nav{botto
   border:2px solid #f3bb65;
   box-shadow:inset 0 2px #b5eaff66,0 4px #142348,0 7px 18px #071631bb;
 }
-#goal .gcell b,#goal .gline {font-weight:1000;color:#fff8e3;text-shadow:0 2px #15284f}
+#goal .gcell b,#goal .gline {font-weight:1000;color:#14508f;text-shadow:0 2px #fff}
 #goal small {color:#b5e9ff}
 .wm {
   background-image:linear-gradient(#e6d3a2,#d1a96b 48%,#a17445 53%,#d5b47a);
@@ -279,3 +280,39 @@ body #btAmulet.boost { background:linear-gradient(155deg,#a779d9,#6153a3 56%,#31
   box-shadow:inset 0 2px #d2ffe590,0 4px #1b4c72,0 0 16px #56d8af66;
 }
 .voyage-nav {border-color:#ffcf80}
+
+/* Candy-gloss pass — bright lacquer colour, white candy rims, chunky lips, rounded type. */
+:root{--enamel:linear-gradient(180deg,#4fd2ff 0%,#1f8fe6 50%,#155fc0 100%);--metal:linear-gradient(180deg,#fff 0%,#e9f7ff 100%);--gloss:linear-gradient(180deg,rgba(255,255,255,.7),rgba(255,255,255,.08) 55%,transparent 56%)}
+body,.voyage-nav,.round,.boost small,.node,.stat,.rt .rn,.arc-btn{font-family:Fredoka,Nunito,system-ui,sans-serif}
+.round{background:var(--gloss) padding-box,var(--enamel) padding-box,#fff border-box;border:2.5px solid transparent;box-shadow:0 3px 0 #0e3f87,0 6px 10px #00204066;color:#fff;font-weight:700;text-shadow:0 2px 0 #0e3f87}
+.boost,body:not(.onmap) .boost{border:3px solid #fff;background:var(--gloss),radial-gradient(circle at 50% 30%,#7fe0ff,#2b8ef0 60%,#1653b8);box-shadow:0 5px 0 #0e3f87,0 9px 16px #00204077}
+.boost::before{display:none}
+.boost small{background:linear-gradient(#ff8a5c,#e0346c);border:2px solid #fff;border-radius:999px;color:#fff;font-weight:700;text-shadow:0 1px 0 #8f1d46;padding:1px 7px}
+.boost .cnt,.boost .chestc{border:2px solid #fff;border-radius:999px;background:linear-gradient(#ff6d8a,#d81e5b);color:#fff;font-weight:700;box-shadow:0 2px 0 #7d1035}
+.voyage-nav{border:3px solid #fff;border-radius:22px;background:var(--gloss) padding-box,linear-gradient(180deg,#5fd8ff,#1e86e8 55%,#1559c2) padding-box;box-shadow:0 5px 0 #0d3c82,0 10px 18px #00204066;color:#fff;font-weight:700;text-shadow:0 2px 0 #0d3c82}
+.voyage-nav::before{display:none}
+.voyage-nav span{color:#e8f8ff;font-weight:600;letter-spacing:.04em;text-shadow:0 1px 0 #0d3c8299}
+.voyage-nav.realm-nav{background:var(--gloss) padding-box,linear-gradient(180deg,#d68bff,#9b3cf0 55%,#6c1fc4) padding-box;box-shadow:0 5px 0 #4a1290,0 10px 18px #2a0a5566;text-shadow:0 2px 0 #4a1290}
+#btVoyage.voyage-nav{background:var(--gloss) padding-box,linear-gradient(180deg,#ff9bc0,#ff4f8e 55%,#d81e6a) padding-box;box-shadow:0 5px 0 #8f1046,0 10px 18px #50082a66;text-shadow:0 2px 0 #8f1046}
+.super-nav{background:var(--gloss) padding-box,linear-gradient(180deg,#ffe37a,#ffb526 55%,#f07c10) padding-box!important;color:#fff!important;text-shadow:0 2px 0 #9a4a06!important;box-shadow:0 5px 0 #9a4a06,0 0 22px #ffd24a!important}
+.super-nav span{color:#fff7d8!important}
+.node{border:3px solid #fff;background:var(--gloss),radial-gradient(circle at 50% 35%,#ffe680,#ffb11f 60%,#f07a0c);color:#fff;font-weight:700;text-shadow:0 2px 0 #a64b06;box-shadow:0 4px 0 #a64b06,0 8px 14px #00204088}
+.node.current{background:var(--gloss),radial-gradient(circle at 50% 35%,#ff9fc4,#ff4f8e 60%,#d81e6a);color:#fff;border-color:#fff;text-shadow:0 2px 0 #8f1046;box-shadow:0 4px 0 #8f1046,0 0 26px #ff7fb0aa}
+.node.locked{border-color:#dbe8f0;background:radial-gradient(circle at 50% 35%,#b5c6d4,#7d93a6 70%);color:#eef4f8;text-shadow:0 1px 0 #4d6273;box-shadow:0 3px 0 #4d6273,0 5px 9px #00142166}
+@keyframes royalPulse{50%{filter:brightness(1.12);transform:scale(1.06)}}
+#top.parch{background:linear-gradient(180deg,#2aa7f5f2,#1462c8f2);border:3px solid #fff;color:#fff;box-shadow:0 4px 0 #0d3c82,0 8px 16px #00204066}
+.stat.rank{color:#fff;font-weight:700}
+body:not(.onmap) #goal{background:linear-gradient(180deg,#ffffff,#e4f5ff);border:3px solid #fff;box-shadow:0 4px 0 #1b6cc4,0 8px 16px #00204055}
+body:not(.onmap) #gMoves{border-left:2px solid #9fd3f5}
+body:not(.onmap) #gMoves b{color:#ff4f8e;text-shadow:0 2px 0 #fff,0 3px 0 #b4174f55}
+.arc-btn{border:3px solid #fff;background:var(--gloss) padding-box,linear-gradient(180deg,#9dff6a,#34c840 55%,#178f2e) padding-box;box-shadow:0 4px 0 #0d5e1f,0 8px 14px #0004;text-shadow:0 2px 0 #0d5e1f;font-weight:700}
+#goal.parch{background:linear-gradient(180deg,#ffffff,#e4f5ff);border:3px solid #fff;color:#14508f;box-shadow:0 4px 0 #1b6cc4,0 8px 16px #00204055}
+#goal small{color:#2a86c9;font-weight:700}
+#goal b,#goal .gline{color:#14508f}
+.gbar{background:#cfe6f5;box-shadow:inset 0 2px 3px #6a9cc066,0 0 0 2px #fff}
+.gbar i{background:linear-gradient(180deg,#ffe37a,#ffb526 50%,#f07c10);box-shadow:inset 0 2px 0 #fff8}
+.rhead{box-shadow:0 0 0 3px #fff,0 5px 0 #1b6cc4,0 10px 22px #00204077;border-radius:20px}
+.rhead .rt{color:#fff}.rt .rn{font-family:Fredoka,Nunito,sans-serif;font-weight:700}
+.rhead .rs{background:linear-gradient(#ff8a5c,#e0346c);color:#fff;box-shadow:0 0 0 2px #fff}
+.janice-profile-trigger{border:2.5px solid #fff!important;border-radius:999px!important;background:linear-gradient(180deg,#ffe37a,#ffb526 55%,#f07c10)!important;color:#fff!important;font-family:Fredoka,Nunito,sans-serif!important;font-weight:700!important;text-shadow:0 1px 0 #9a4a06;box-shadow:0 3px 0 #9a4a06!important}
+#goal .gcell b{color:#14508f!important;text-shadow:0 2px 0 #fff!important}body:not(.onmap) #gMoves b{color:#ff3f86!important}
