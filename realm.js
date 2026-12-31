@@ -251,6 +251,7 @@ function environment({ bg = 'bg_coral_crown_bay', sand = 0xd9c08c, fog = 0x0a5a7
   for (let i = 0; i < 14; i++) { const f = new T.Mesh(new T.ConeGeometry(0.045, 0.16, 6), fishM); f.rotation.z = -Math.PI / 2; const h = new T.Group(); h.add(f); h.userData = { a: i * 0.4, r: 2.6 + (i % 3) * 0.2, y: 1.6 + (i % 4) * 0.15 }; fishes.add(h); }
   tickers.push((t) => fishes.children.forEach(h => { const a = h.userData.a + t * 0.35; h.position.set(Math.cos(a) * h.userData.r, h.userData.y + Math.sin(t * 2 + a) * 0.05, Math.sin(a) * h.userData.r); h.rotation.y = -a; }));
   root.userData.fog = new T.FogExp2(new T.Color(fog).offsetHSL(0, 0.1, 0.06), 0.035);
+  Q.gfxEnv?.(root, { floor, radius, glow, tickers });   // graphics upgrade hook (test link only)
   root.userData.tick = (t, dt) => tickers.forEach(f => f(t, dt));
   return root;
 }

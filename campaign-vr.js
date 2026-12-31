@@ -80,6 +80,7 @@ Q.initCampaignVR = async () => {
   const reef = new T.Mesh(new T.SphereGeometry(18, 96, 48),
     new T.MeshBasicMaterial({ map: reefTexture, side: T.BackSide, color: 0xa8d0d8, toneMapped: false }));
   room.add(reef);
+  (Q.gfxQ || (Q.gfxQ = [])).push(['room', room, reef]);   // graphics upgrade hook (test link only)
   room.add(new T.HemisphereLight(0xd8f5ff, 0x4e5a69, 2.2));
   const janiceLight = new T.DirectionalLight(0xffebd2, 2.0);
   janiceLight.position.set(1.5, 4, 3);

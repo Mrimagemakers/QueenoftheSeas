@@ -108,12 +108,14 @@
 <script src="popups.js?v=candy-1"></script>
 <script src="ui.js?v=vrc-fix-1"></script>
 <script src="celebrate.js?v=2"></script>
-<script src="realm.js?v=1"></script>
+<script src="realm.js?v=2"></script>
 <script src="cutscene.js?v=candy-1"></script>
 <script src="challenge-rules.js?v=living-reef-8"></script>
 <script src="challenges.js?v=living-reef-8"></script>
 <script src="camera-ar.js?v=2"></script>
-<script src="campaign-vr.js?v=candy-2"></script>
+<script src="campaign-vr.js?v=candy-3"></script>
+<script>/* graphics upgrade preview: add ?next=1 to the address (stays on once opened) */
+(function(){var on=/[?&]next=1/.test(location.search),off=/[?&]next=0/.test(location.search);try{if(on)localStorage.setItem("qos.next","1");if(off)localStorage.removeItem("qos.next");on=on||(!off&&localStorage.getItem("qos.next")==="1")}catch(e){}if(on)document.write('<script src="gfx.js?v=1"><\/script>')})();</script>
 <script src="game.js?v=candy-1"></script>
 </body>
 </html>
