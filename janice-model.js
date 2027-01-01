@@ -19,6 +19,10 @@ let pendingRigged, pendingStatic;
 
 // Keep moves in place: Meshy's swim travels forward and some moves step sideways.
 function inPlace(clip) {
+  // Meshy bakes a position and a scale key on every bone. Blending two clips then stretches and swells
+  // her limbs (the "morphing"), so bones keep their rest length and size: only rotations animate,
+  // plus the hips' position.
+  if (window.QOS?.gfx) clip.tracks = clip.tracks.filter(t => /\.quaternion$/.test(t.name) || /Hips\.position$/.test(t.name));   // test link until Meta approves
   for (const track of clip.tracks) {
     if (!/Hips\.position$/.test(track.name)) continue;
     const v = track.values, n = v.length / 3;
@@ -81,10 +85,43 @@ class Janice {
     // and turn from that (otherwise the head turn would build up whenever the animation holds still).
     this.animated = new Map(); this.written = new Map();
     for (const b of [this.neck, this.head]) if (b) { this.animated.set(b, b.quaternion.clone()); this.written.set(b, new T.Quaternion(NaN, 0, 0, 0)); }
+    if (window.QOS?.gfx) this.addCrown();                                   // the Queen's crown (graphics test link)
     this.mode = mode || 'stand';
     this.current = null; this.oneShot = false; this.idleTimer = 0; this.time = Math.random() * 10;
     this.mixer.addEventListener('finished', () => { this.oneShot = false; this.rest(0.45); });
     this.rest(0);
+  }
+  addCrown() {
+    if (!this.head) return;
+    const root = this.root; root.updateMatrixWorld(true);
+    const box = new T.Box3().setFromObject(this.model, true), h = box.max.y - box.min.y;
+    const hp = this.head.getWorldPosition(new T.Vector3());
+    const gold = new T.MeshPhysicalMaterial({ color: 0xffc93a, metalness: 0.95, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.08, emissive: 0x6a4200, emissiveIntensity: 0.25 });
+    const gemM = (c) => new T.MeshPhysicalMaterial({ color: c, emissive: c, emissiveIntensity: 0.6, roughness: 0.05, clearcoat: 1, iridescence: 0.4 });
+    const crown = new T.Group(), r = h * 0.05, bh = h * 0.028;
+    // band with a scalloped top edge
+    const band = new T.CylinderGeometry(r, r * 0.92, bh, 48, 4, true), p = band.attributes.position;
+    for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y > 0) { const a = Math.atan2(p.getZ(i), p.getX(i)); p.setY(i, y + bh * 0.35 * Math.max(0, Math.cos(a * 7))); } }
+    band.computeVertexNormals();
+    const bm = new T.Mesh(band, gold); bm.material.side = T.DoubleSide; crown.add(bm);
+    const rim = new T.Mesh(new T.TorusGeometry(r * 0.98, bh * 0.12, 8, 48), gold); rim.rotation.x = Math.PI / 2; rim.position.y = -bh * 0.45; crown.add(rim);
+    // seven points, tall one at the front, each tipped with a pearl; gems around the band
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2 + Math.PI / 2, tall = i === 0 ? 1.7 : 1;
+      const sp = new T.Mesh(new T.ConeGeometry(bh * 0.22, bh * 0.9 * tall, 12), gold); sp.position.set(Math.cos(a) * r, bh * (0.5 + 0.45 * tall), Math.sin(a) * r); crown.add(sp);
+      const pearl = new T.Mesh(new T.SphereGeometry(bh * 0.14 * (i === 0 ? 1.4 : 1), 14, 10), gemM(0xfff6ee)); pearl.position.set(Math.cos(a) * r, bh * (0.5 + 0.9 * tall), Math.sin(a) * r); crown.add(pearl);
+      const gem = new T.Mesh(new T.SphereGeometry(bh * 0.16, 14, 10), gemM([0x2fd8ff, 0xff4f8e, 0x9a1cf0, 0x16d877][i % 4])); gem.scale.z = 0.5;
+      gem.position.set(Math.cos(a) * r * 1.02, 0, Math.sin(a) * r * 1.02); gem.lookAt(gem.position.clone().multiplyScalar(2)); crown.add(gem);
+    }
+    const glow = new T.Sprite(new T.SpriteMaterial({ map: window.QOS?.S?.glowTex || null, color: 0xffe08a, blending: T.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.35 }));
+    glow.scale.setScalar(r * 4); glow.position.y = bh; crown.add(glow);
+    // sit it on top of her hair, tilted slightly back, then ride along with the head bone
+    crown.position.set(hp.x, box.max.y - bh * 0.6, hp.z - h * 0.005);
+    crown.rotation.x = -0.12;
+    root.add(crown); crown.updateMatrixWorld(true);
+    this.head.attach(crown);
+    crown.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    this.crown = crown;
   }
   fadeTo(name, fade, once) {
     const next = this.actions[name];
@@ -105,9 +142,12 @@ class Janice {
     this.idleTimer = 6 + Math.random() * 6;
   }
   play(kind) {
+    const next = !!window.QOS?.gfx;                                 // steadier animation on the test link
+    if (next && this.mode === 'swim' && kind !== 'talk') return;    // stay in her swim pose; no upright moves mid-swim
     let name = ONE_SHOT[kind] || kind;
+    if (next && kind === 'cheer') name = 'cheer';
     if (Array.isArray(name)) name = name[Math.floor(Math.random() * name.length)];
-    if (this.fadeTo(name, 0.3, true)) this.oneShot = true;
+    if (this.fadeTo(name, next ? 0.45 : 0.3, true)) this.oneShot = true;
   }
   greet() { this.play('greet'); }
   wave() { this.play('wave'); }

@@ -250,9 +250,66 @@ S.shards = (x, y, z, t, cs, n, clock) => {
   return out;
 };
 
+
+// ---------- seamless ocean dome (replaces the wrapped photo backdrop in VR and the Realm) ----------
+function oceanDome(radius, o = {}) {
+  const col = (c) => new TH.Color(c);
+  const mat = new TH.ShaderMaterial({
+    uniforms: {
+      time: { value: 0 }, deep: { value: col(o.deep ?? 0x052a5a) }, mid: { value: col(o.mid ?? 0x0b78b0) }, surf: { value: col(o.surf ?? 0x56d8f2) },
+      hill1: { value: col(o.hill1 ?? 0x1c5f8c) }, hill2: { value: col(o.hill2 ?? 0x3a3f9a) }, sand: { value: col(o.sand ?? 0xd9c08c) }, glow: { value: col(o.glow ?? 0x9ff4ff) }
+    },
+    vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position = p.xyww; }',
+    fragmentShader: CAUSTIC_GLSL + `
+      uniform float time; uniform vec3 deep, mid, surf, hill1, hill2, sand, glow; varying vec3 vDir;
+      float h1(float a){ return .5 + .25 * sin(a * 3.) + .15 * sin(a * 7. + 1.3) + .1 * sin(a * 13. + 2.1); }
+      void main(){
+        vec3 d = normalize(vDir); float y = d.y, a = atan(d.x, d.z);
+        // water column: deep below, bright toward the surface
+        vec3 c = mix(deep, mid, smoothstep(-.6, .05, y));
+        c = mix(c, surf, smoothstep(.05, .75, y));
+        // rippling surface with sunlight
+        if (y > 0.) {
+          vec2 uv = d.xz / (y + .15) * 2.2;
+          float k = qosCaustic(mod(uv * 6.2832, 6.2832) - 250., time * .35 + 5.);
+          c += glow * k * smoothstep(.15, .9, y) * .45;
+          vec3 sun = normalize(vec3(.35, 1., -.55));
+          c += vec3(1., .98, .9) * pow(max(dot(d, sun), 0.), 40.) * .9 + glow * pow(max(dot(d, sun), 0.), 6.) * .25;
+        }
+        // light shafts fanning down from the surface
+        float shaft = pow(max(0., sin(a * 9. + sin(a * 3. + time * .15) * 1.5)), 12.) * smoothstep(-.35, .45, y) * (1. - smoothstep(.55, .9, y));
+        c += glow * shaft * .12;
+        // two rings of distant reef silhouettes, softened by the water
+        float r2 = -.08 + .16 * h1(a * 1.7 + 4.) + .04 * sin(a * 31.) * sin(a * 5.);
+        float r1 = -.16 + .12 * h1(a + 1.) + .03 * sin(a * 23. + 1.);
+        c = mix(c, mix(hill2, mid, .55), (1. - smoothstep(r2 - .006, r2 + .006, y)) * .85);
+        c = mix(c, mix(hill1, deep, .35), 1. - smoothstep(r1 - .005, r1 + .005, y));
+        // sandy floor fading into the haze
+        float fl = 1. - smoothstep(-.42, -.2, y);
+        vec2 fuv = d.xz / (-y + .05) * 1.6;
+        float fk = qosCaustic(mod(fuv * 6.2832, 6.2832) - 250., time * .4 + 9.);
+        vec3 floorC = mix(mix(sand, mid, .45), sand * 1.05, smoothstep(-.42, -.9, y)) + glow * fk * .18;
+        c = mix(c, floorC, fl);
+        // soft haze at the horizon ties it all together
+        c = mix(c, mid * 1.05, exp(-abs(y) * 9.) * .35);
+        gl_FragColor = vec4(clamp(c, 0., 1.), 1.);
+      }`,
+    side: TH.BackSide, depthWrite: false, fog: false, toneMapped: false
+  });
+  const m = new TH.Mesh(new TH.SphereGeometry(radius, 64, 32), mat);
+  const t0 = performance.now(); m.onBeforeRender = () => { mat.uniforms.time.value = (performance.now() - t0) / 1000; };
+  m.renderOrder = -100; m.frustumCulled = false;
+  return m;
+}
+G.oceanDome = oceanDome;
+
 // ---------- VR reef room ----------
 function upgradeRoom(room, reef) {
   const c = cfg(), vrRays = Math.min(c.rays, 5), group = new TH.Group(); room.add(group);
+  if (reef) {   // same mesh (the game shows and hides it for AR), new seamless ocean dome on it
+    const dome = oceanDome(reef.geometry?.parameters?.radius || 18, { sand: 0xd6c08e });
+    reef.geometry.dispose(); reef.geometry = dome.geometry; reef.material = dome.material; reef.onBeforeRender = dome.onBeforeRender; reef.renderOrder = -100; reef.frustumCulled = false; G.dome = reef;
+  }
   const t0 = performance.now(), now = () => (performance.now() - t0) / 1000;
   // light shafts: tall soft planes falling from the surface, always turned toward the player
   for (let i = 0; i < vrRays; i++) {
@@ -283,8 +340,14 @@ function upgradeRoom(room, reef) {
 Q.gfxQ = { push: ([kind, ...a]) => { if (kind === 'room') upgradeRoom(...a); } };
 
 // ---------- Queen's Realm ----------
-Q.gfxEnv = (root, { floor, radius }) => {
+Q.gfxEnv = (root, { floor, radius, glow }) => {
   const c = cfg(), U = { time: { value: 0 } };
+  root.children.filter(o => o.isMesh && o.geometry?.type === 'SphereGeometry' && o.material?.side === TH.BackSide).forEach(sky => {
+    const fogC = root.userData.fog?.color || new TH.Color(0x0a5a74), sandC = floor.material.color;
+    const dome = oceanDome(sky.geometry.parameters.radius, { deep: fogC.clone().multiplyScalar(.55), mid: fogC.clone().lerp(new TH.Color(0x1aa0d0), .45), surf: fogC.clone().lerp(new TH.Color(0x9ff0ff), .75), glow, sand: sandC.getHex(),
+      hill1: fogC.clone().multiplyScalar(.8), hill2: fogC.clone().lerp(new TH.Color(glow), .3) });
+    root.remove(sky); root.add(dome);
+  });
   floor.material.onBeforeCompile = (sh) => {
     sh.uniforms.cTime = U.time;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWpos;')

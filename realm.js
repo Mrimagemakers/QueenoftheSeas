@@ -213,7 +213,8 @@ const BUILD = {
 };
 function buildItem(item) {
   const R = rnd(hash(item.id));
-  const g = BUILD[item.kind](item.color, R);
+  const hd = Q.gfx && Q.realmHD && Q.realmHD[item.kind];   // high-detail builds on the graphics test link
+  const g = (hd || BUILD[item.kind])(item.color, R);
   if (item.crown) g.scale.multiplyScalar(1.25);
   g.userData.tickers = []; g.traverse(o => { if (o.userData.tick) g.userData.tickers.push(o.userData.tick); });
   return g;
